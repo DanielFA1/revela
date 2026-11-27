@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Revela</title>
+  <meta name="theme-color" content="#16140f" />
+  <meta name="description" content="Convert, upscale, restore faces and remove backgrounds — all locally. / Converta, amplie e restaure imagens — tudo local." />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="{{ url_for('static', filename='icons/icon.svg') }}" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icons/icon-192.png') }}" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ versao }}" />
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo"><span class="logo-mark"></span>Revela</div>
+    <div class="top-right">
+      <span class="badge hide-sm" id="srv"><span class="dot"></span><span data-i18n="top.local"></span></span>
+      <label class="lang">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>
+        <select id="lang" data-i18n-aria="top.lang">
+          <option value="pt">PT</option>
+          <option value="en">EN</option>
+          <option value="es">ES</option>
+        </select>
+      </label>
+      <button class="btn small" id="install" hidden>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+        <span data-i18n="top.install"></span>
+      </button>
+    </div>
+  </header>
+
+  <section class="hero">
+    <h1 data-i18n-html="hero.title"></h1>
+    <p data-i18n-html="hero.sub"></p>
+  </section>
+
+  <div class="grid">
+    <!-- ESQUERDA -->
+    <div class="panel">
+      <div class="drop" id="dropzone">
+        <input type="file" id="file-input" accept="image/*,.heic,.heif,.avif,.tif,.tiff" multiple data-i18n-aria="drop.aria" />
+        <div class="drop-inner">
+          <div class="drop-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M6 10l6-6 6 6"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
+          <div>
+            <h2 id="drop-title"></h2>
+            <p data-i18n="drop.hint"></p>
+          </div>
+        </div>
+      </div>
+
+      <div class="stage" id="stage" hidden>
+        <div class="cv-wrap" id="cv-wrap">
+          <canvas id="preview"></canvas>
+          <div class="crop" id="crop" hidden>
+            <div class="crop-box" id="crop-box">
+              <i class="h nw" data-h="nw"></i><i class="h ne" data-h="ne"></i>
+              <i class="h sw" data-h="sw"></i><i class="h se" data-h="se"></i>
+            </div>
+          </div>
+        </div>
+        <div class="tags" id="stage-tags"></div>
+        <div class="stage-tools" id="tools-view">
+          <button type="button" class="btn small" id="crop-btn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+            <span data-i18n="crop.btn"></span>
+          </button>
+        </div>
+        <div class="stage-tools" id="tools-crop" hidden>
+          <span class="crop-help" data-i18n="crop.help"></span>
+          <button type="button" class="btn small ghost" id="crop-clear" data-i18n="crop.clear"></button>
+          <button type="button" class="btn small ghost" id="crop-all" data-i18n="crop.all"></button>
+          <button type="button" class="btn small ghost" id="crop-cancel" data-i18n="crop.cancel"></button>
+          <button type="button" class="btn small primary" id="crop-apply" data-i18n="crop.apply"></button>
+        </div>
+      </div>
+
+      <div class="list-head" id="list-head" hidden>
+        <span id="count"></span>
+        <button type="button" class="link" id="clear" data-i18n="list.clear"></button>
+      </div>
+      <div id="file-list"></div>
+      <div class="list-foot" id="list-foot" hidden>
+        <span class="sum" id="sum"></span>
+        <button type="button" class="btn primary small" id="zip-all">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg>
+          <span id="zip-label"></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- DIREITA -->
+    <aside class="panel settings">
+      <div class="settings-scroll">
+
+        <details open>
+          <summary><span class="num">01</span><span data-i18n="sec.saida"></span><span class="val" id="v-saida"></span></summary>
+          <div class="sec">
+            <div>
+              <div class="label" data-i18n="saida.formato"></div>
+              <div class="seg wrap4" id="seg-formato">
+                <button type="button" data-v="ORIGINAL" data-i18n="saida.orig"></button>
+                <button type="button" data-v="PNG" class="on">PNG</button>
+                <button type="button" data-v="JPEG">JPG</button>
+                <button type="button" data-v="WEBP">WEBP</button>
+                <button type="button" data-v="AVIF">AVIF</button>
+                <button type="button" data-v="BMP">BMP</button>
+                <button type="button" data-v="ICO">ICO</button>
+                <button type="button" data-v="PDF">PDF</button>
+              </div>
+            </div>
+            <div id="qualidade-wrap" hidden>
+              <div class="label"><span data-i18n="saida.qualidade"></span> <output id="qualidade-out"></output></div>
+              <input type="range" id="qualidade" min="30" max="100" value="88" />
+            </div>
+            <div id="alvo-wrap">
+              <div class="label">
+                <span data-i18n="saida.alvo"></span>
+                <label class="switch"><input type="checkbox" id="alvo-on" /><span></span></label>
+              </div>
+              <div class="row">
+                <input class="inp" type="number" id="alvo" min="5" step="10" value="500" disabled />
+                <span class="unit">KB</span>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details open>
+          <summary><span class="num">02</span><span data-i18n="sec.ia"></span><span class="val" id="v-ia"></span></summary>
+          <div class="sec">
+            <div class="note dev" id="n-dev"></div>
+            <div class="card">
+              <div class="card-head">
+                <div><div class="t" data-i18n="ia.upscale"></div><div class="d" data-i18n="ia.upscale.d"></div></div>
+              </div>
+              <div class="seg accent" id="seg-escala">
+                <button type="button" data-v="1" class="on" data-i18n="ia.off"></button>
+                <button type="button" data-v="2">2×</button>
+                <button type="button" data-v="3">3×</button>
+                <button type="button" data-v="4">4×</button>
+              </div>
+              <div class="sub off" id="upscale-sub">
+                <div class="seg" id="seg-metodo">
+                  <button type="button" data-v="realesrgan">Real-ESRGAN</button>
+                  <button type="button" data-v="fsrcnn" data-i18n="ia.rapido"></button>
+                  <button type="button" data-v="classico" data-i18n="ia.classico"></button>
+                </div>
+                <div class="note" id="n-metodo"></div>
+                <div>
+                  <div class="label"><span data-i18n="ia.nitidez"></span> <output id="nitidez-out"></output></div>
+                  <input type="range" id="nitidez" min="0" max="100" value="40" />
+                </div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div><div class="t" data-i18n="ia.rostos"></div><div class="d" data-i18n="ia.rostos.d"></div></div>
+                <label class="switch"><input type="checkbox" id="rostos" /><span></span></label>
+              </div>
+              <div class="note" id="n-rostos"></div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div><div class="t" data-i18n="ia.fundo"></div><div class="d" data-i18n="ia.fundo.d"></div></div>
+                <label class="switch"><input type="checkbox" id="fundo-on" /><span></span></label>
+              </div>
+              <div class="sub off" id="fundo-sub">
+                <div class="swatches" id="swatches">
+                  <button type="button" class="sw tr on" data-v="" data-i18n-title="ia.cor.tr" data-i18n-aria="ia.cor.tr"></button>
+                  <button type="button" class="sw" data-v="#ffffff" style="background:#fff" data-i18n-title="ia.cor.branco" data-i18n-aria="ia.cor.branco"></button>
+                  <button type="button" class="sw" data-v="#000000" style="background:#000" data-i18n-title="ia.cor.preto" data-i18n-aria="ia.cor.preto"></button>
+                  <button type="button" class="sw" data-v="#f2eee5" style="background:#f2eee5" data-i18n-title="ia.cor.creme" data-i18n-aria="ia.cor.creme"></button>
+                  <label class="sw pick" data-i18n-title="ia.cor.pick"><input type="color" id="cor" value="#ff4d1c" data-i18n-aria="ia.cor.pick" /></label>
+                </div>
+              </div>
+              <div class="note" id="n-fundo"></div>
+            </div>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="num">03</span><span data-i18n="sec.tam"></span><span class="val" id="v-tam"></span></summary>
+          <div class="sec">
+            <div>
+              <div class="label" data-i18n="tam.prop"></div>
+              <div class="seg wrap4" id="seg-prop">
+                <button type="button" data-v="" class="on" data-i18n="tam.livre"></button>
+                <button type="button" data-v="1:1">1:1</button>
+                <button type="button" data-v="4:5">4:5</button>
+                <button type="button" data-v="4:3">4:3</button>
+                <button type="button" data-v="3:2">3:2</button>
+                <button type="button" data-v="16:9">16:9</button>
+                <button type="button" data-v="9:16">9:16</button>
+                <button type="button" data-v="3:4">3:4</button>
+              </div>
+              <p class="note" style="margin-top:.5rem" data-i18n-html="tam.crop.hint"></p>
+            </div>
+            <div>
+              <div class="label" data-i18n="tam.redim"></div>
+              <div class="seg" id="seg-redim">
+                <button type="button" data-v="" class="on" data-i18n="tam.nao"></button>
+                <button type="button" data-v="px" data-i18n="tam.px"></button>
+                <button type="button" data-v="pct" data-i18n="tam.pct"></button>
+              </div>
+            </div>
+            <div class="row" id="redim-px" hidden>
+              <input class="inp" type="number" id="largura" min="1" data-i18n-ph="tam.largura" data-i18n-aria="tam.largura" />
+              <span class="unit">×</span>
+              <input class="inp" type="number" id="altura" min="1" data-i18n-ph="tam.altura" data-i18n-aria="tam.altura" />
+              <span class="unit">px</span>
+            </div>
+            <div id="redim-pct" hidden>
+              <div class="label"><span data-i18n="tam.escala"></span> <output id="pct-out"></output></div>
+              <input type="range" id="percentual" min="5" max="200" value="50" />
+            </div>
+            <p class="note" style="margin-top:-.4rem" id="redim-hint" hidden data-i18n="tam.hint"></p>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="num">04</span><span data-i18n="sec.aj"></span><span class="val" id="v-aj"></span></summary>
+          <div class="sec">
+            <div class="row">
+              <button type="button" class="tbtn" id="rot-l" data-i18n-title="aj.rotl" data-i18n-aria="aj.rotl"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6"/><path d="M3.5 15a9 9 0 1 0 2.2-9.4L3 10"/></svg></button>
+              <button type="button" class="tbtn" id="rot-r" data-i18n-title="aj.rotr" data-i18n-aria="aj.rotr"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6"/><path d="M20.5 15a9 9 0 1 1-2.2-9.4L21 10"/></svg></button>
+              <button type="button" class="tbtn" id="flip-h" data-i18n-title="aj.fliph" data-i18n-aria="aj.fliph"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 7l-5 5 5 5V7zM16 7l5 5-5 5V7z"/></svg></button>
+              <button type="button" class="tbtn" id="flip-v" data-i18n-title="aj.flipv" data-i18n-aria="aj.flipv"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M7 8l5-5 5 5H7zM7 16l5 5 5-5H7z"/></svg></button>
+            </div>
+            <div><div class="label"><span data-i18n="aj.brilho"></span> <output id="brilho-out"></output></div><input type="range" id="brilho" min="0" max="200" value="100" /></div>
+            <div><div class="label"><span data-i18n="aj.contraste"></span> <output id="contraste-out"></output></div><input type="range" id="contraste" min="0" max="200" value="100" /></div>
+            <div><div class="label"><span data-i18n="aj.saturacao"></span> <output id="saturacao-out"></output></div><input type="range" id="saturacao" min="0" max="200" value="100" /></div>
+            <button type="button" class="link" id="reset-aj" style="justify-self:start;font-family:var(--mono);font-size:.7rem" data-i18n="aj.reset"></button>
+          </div>
+        </details>
+
+        <details>
+          <summary><span class="num">05</span><span data-i18n="sec.priv"></span><span class="val" id="v-priv"></span></summary>
+          <div class="sec">
+            <div class="card">
+              <div class="card-head">
+                <div><div class="t" data-i18n="priv.meta"></div><div class="d" data-i18n="priv.meta.d"></div></div>
+                <label class="switch"><input type="checkbox" id="meta" checked /><span></span></label>
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div class="settings-foot">
+        <div class="resume" id="resume"></div>
+        <button type="button" class="go" id="go" disabled><span class="spin"></span><span id="go-label"></span></button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- COMPARADOR -->
+  <section class="panel" id="result" hidden>
+    <div class="result-head">
+      <h3 id="result-title"></h3>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="compare" id="compare">
+      <img class="after" id="img-after" alt="" />
+      <img class="before" id="img-before" alt="" />
+      <span class="tagimg l" data-i18n="res.antes"></span><span class="tagimg r" data-i18n="res.depois"></span>
+      <div class="bar"></div>
+      <div class="knob"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></div>
+      <input type="range" id="slider" min="0" max="100" value="50" step="0.1" data-i18n-aria="res.compare" />
+    </div>
+    <div class="result-actions">
+      <button type="button" class="btn" id="zoom">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>
+        <span data-i18n="res.zoom"></span>
+      </button>
+      <a class="btn primary" id="download">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M6 10l6 6 6-6M4 20h16"/></svg>
+        <span id="download-label"></span>
+      </a>
+    </div>
+  </section>
+
+  <section class="feats">
+    {% for i in range(1, 6) %}
+    <div class="feat"><span class="n">0{{ i }}</span><h4 data-i18n="feat.{{ i }}.t"></h4><p data-i18n="feat.{{ i }}.d"></p></div>
+    {% endfor %}
+  </section>
+
+  <footer class="foot">Revela {{ versao }} · <a href="https://github.com/DanielFA1/revela" target="_blank" rel="noopener">GitHub</a> · MIT</footer>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script id="status-ia" type="application/json">{{ status|tojson }}</script>
+<script src="{{ url_for('static', filename='js/i18n.js') }}?v={{ versao }}"></script>
+<script src="{{ url_for('static', filename='js/app.js') }}?v={{ versao }}"></script>
+</body>
+</html>

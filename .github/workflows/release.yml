@@ -1,0 +1,97 @@
+# Gera os executáveis do Windows e publica numa Release do GitHub.
+# Dispara ao enviar uma tag de versão:  git tag v1.1.0 && git push origin v1.1.0
+# Também dá para rodar à mão em Actions → Release → Run workflow (só gera os arquivos, sem publicar).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        build: [lite, ia]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Dependências (leve)
+        if: matrix.build == 'lite'
+        run: pip install . pyinstaller
+
+      - name: Dependências (com IA, PyTorch só-CPU)
+        if: matrix.build == 'ia'
+        run: |
+          pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install . spandrel "opencv-contrib-python-headless>=4.8,<5" pyinstaller
+
+      - name: Testes
+        run: |
+          pip install pytest
+          pytest -q -m "not ia"
+
+      - name: Executável
+        env:
+          REVELA_BUILD: ${{ matrix.build }}
+        run: pyinstaller packaging/revela.spec --noconfirm
+
+      - name: Teste do executável
+        shell: pwsh
+        run: |
+          $exe = if ('${{ matrix.build }}' -eq 'ia') { 'dist/Revela-IA/Revela-IA.exe' } else { 'dist/Revela.exe' }
+          $p = Start-Process $exe -ArgumentList '--port','5077','--sem-abrir' -PassThru
+          $ok = $false
+          foreach ($i in 1..60) {
+            try { $s = Invoke-RestMethod http://127.0.0.1:5077/status; $ok = $true; break } catch { Start-Sleep 1 }
+          }
+          Stop-Process $p -Force
+          if (-not $ok) { throw 'o executável não respondeu' }
+          "versão $($s.versao) · realesrgan disponível: $($s.ia.realesrgan.disponivel)"
+
+      - name: Empacotar
+        shell: pwsh
+        run: |
+          $v = '${{ github.ref_name }}'
+          if ('${{ matrix.build }}' -eq 'ia') {
+            Compress-Archive dist/Revela-IA/* "Revela-IA-$v-windows-x64.zip"
+          } else {
+            Compress-Archive dist/Revela.exe "Revela-$v-windows-x64.zip"
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: revela-${{ matrix.build }}
+          path: '*.zip'
+
+  publicar:
+    needs: windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: '*.zip'
+          generate_release_notes: true
+          body: |
+            ## Downloads (Windows 64-bit)
+
+            | Arquivo | O que tem | Tamanho |
+            |---|---|---|
+            | `Revela-*-windows-x64.zip` | Conversão, compressão, corte, ajustes, upscale clássico | ~25 MB |
+            | `Revela-IA-*-windows-x64.zip` | Tudo acima + Real-ESRGAN, FSRCNN e restauração de rostos (CPU) | grande |
+
+            Extraia e dê dois cliques em `Revela.exe` (ou `Revela-IA.exe`). O navegador abre sozinho.
+            Os modelos de IA são baixados no primeiro uso. Para GPU e remoção de fundo, instale pela versão Python (veja o README).
+
+            > O Windows pode avisar "editor desconhecido" porque o executável não é assinado. Clique em *Mais informações → Executar assim mesmo*.

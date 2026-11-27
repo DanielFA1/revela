@@ -1,2 +1,2 @@
-flask==3.0.3
-pillow==10.4.0
+# Instalação rápida sem IA. Para tudo:  pip install -e ".[ia]"
+-e .

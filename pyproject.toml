@@ -1,0 +1,66 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "revela"
+version = "1.1.0"
+description = "Conversor, upscale e IA para imagens — 100% local, sem anúncios."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Daniel Farias" }]
+keywords = ["image", "converter", "upscale", "real-esrgan", "gfpgan", "background-removal", "flask"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Framework :: Flask",
+  "Topic :: Multimedia :: Graphics :: Graphics Conversion",
+  "Environment :: Web Environment",
+]
+dependencies = [
+  "flask>=3.0",
+  "pillow>=11.3",        # 11.3+ já traz AVIF
+  "pillow-heif>=0.18",   # fotos HEIC do iPhone
+  "waitress>=3.0",       # servidor de produção (funciona no Windows)
+]
+
+[project.optional-dependencies]
+# Recursos de IA. Para PyTorch só-CPU (bem menor), instale antes:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+ia = [
+  "opencv-contrib-python-headless>=4.8,<5",  # a série 5.x não lê os modelos FSRCNN (.pb)
+  "torch>=2.2",
+  "spandrel>=0.4",
+  "rembg>=2.0.60",
+  "onnxruntime>=1.17",
+]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+revela = "revela.__main__:main"
+
+[project.urls]
+Homepage = "https://github.com/DanielFA1/revela"
+Issues = "https://github.com/DanielFA1/revela/issues"
+
+[tool.setuptools.packages.find]
+include = ["revela*"]
+
+[tool.setuptools.package-data]
+revela = ["templates/*", "static/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["ia: testes que precisam das bibliotecas e modelos de IA (lentos)"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "single"

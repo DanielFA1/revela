@@ -1,0 +1,36 @@
+name: Bug
+description: Algo não funcionou como deveria
+labels: [bug]
+body:
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que aconteceu?
+      description: E o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como reproduzir
+      placeholder: |
+        1. Abri uma imagem PNG de 2000×1500
+        2. Liguei upscale 4× com Real-ESRGAN
+        3. Apareceu o erro "..."
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Revela
+      description: Aparece em http://localhost:5000/status
+  - type: input
+    id: sistema
+    attributes:
+      label: Sistema e versão do Python
+      placeholder: Windows 11, Python 3.12
+  - type: textarea
+    id: log
+    attributes:
+      label: Log do terminal (se houver)
+      render: text
