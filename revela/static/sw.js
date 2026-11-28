@@ -1,6 +1,6 @@
 // Service worker do Revela: deixa o app instalável e abre a interface
 // mesmo se o servidor estiver desligado (aí a página avisa para iniciá-lo).
-const CACHE = 'revela-v3';
+const CACHE = 'revela-v4';
 const SHELL = [
   '/', '/manifest.webmanifest',
   '/static/icons/icon.svg', '/static/icons/icon-192.png', '/static/icons/icon-512.png',
