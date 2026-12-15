@@ -14,7 +14,8 @@ const POLL_MS = 400;
 
 const st = {
   formato: 'PNG', escala: 1, metodo: 'realesrgan', prop: '', redim: '',
-  rot: 0, fh: false, fv: false, fundo: '',
+  rot: 0, fh: false, fv: false, fundo: '', bordaLados: 'todos', bordaCor: 'auto',
+  propModo: 'cortar', marca: '', marcaPos: 'br', marcaCor: '#ffffff',
 };
 // item: { id, file, url, preview, img, w, h, nome, status, prog, etapa, posicao, result, erro, corte, tarefa, xhr }
 let itens = [];
@@ -60,64 +61,82 @@ st.metodo = ['realesrgan', 'fsrcnn', 'classico'].find(m => metodoOk[m]);
 document.querySelector(`#seg-metodo [data-v="${st.metodo}"]`).classList.add('on');
 
 // ================= controles =================
-function seg(id, key, onChange) {
-  $(id).querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-    $(id).querySelectorAll('button').forEach(x => x.classList.remove('on'));
-    b.classList.add('on');
-    st[key] = key === 'escala' ? +b.dataset.v : b.dataset.v;
-    onChange && onChange();
-    atualizar();
-  }));
-}
-seg('seg-formato', 'formato', () => {
-  $('qualidade-wrap').hidden = !LOSSY.includes(st.formato);
-  $('alvo-wrap').hidden = !['JPEG', 'WEBP', 'AVIF', 'PNG', 'ORIGINAL'].includes(st.formato);
-});
-seg('seg-escala', 'escala', () => $('upscale-sub').classList.toggle('off', st.escala === 1));
-seg('seg-metodo', 'metodo', notaMetodo);
-seg('seg-prop', 'prop', () => { if (corteAtivo) iniciarCorte(); });
-seg('seg-redim', 'redim', () => {
-  $('redim-px').hidden = st.redim !== 'px';
-  $('redim-hint').hidden = st.redim !== 'px';
-  $('redim-pct').hidden = st.redim !== 'pct';
-});
+// Tudo o que o usuário escolhe vive em `st` (botões de opção e paletas de cor) ou nos
+// próprios campos do formulário (CAMPOS). `estado()` tira uma foto disso e
+// `aplicarEstado()` a restaura: configurações salvas, predefinições e desfazer/refazer
+// usam as duas. `sincronizar()` deixa a tela coerente com o estado atual.
+const SEGS = {
+  formato: 'seg-formato', escala: 'seg-escala', metodo: 'seg-metodo', prop: 'seg-prop', propModo: 'seg-prop-modo',
+  redim: 'seg-redim', bordaLados: 'seg-borda-lados', marca: 'seg-marca', marcaPos: 'marca-pos',
+};
+const PALETAS = { fundo: ['swatches', 'cor'], bordaCor: ['swatches-borda', 'cor-borda'], marcaCor: ['swatches-marca', 'cor-marca'] };
+const CAMPOS = [
+  'qualidade', 'alvo-on', 'alvo', 'largura', 'altura', 'percentual',
+  'auto', 'pb', 'brilho', 'contraste', 'saturacao', 'temperatura', 'realce', 'desfoque',
+  'nitidez', 'rostos', 'fundo-on', 'borda-on', 'borda', 'meta',
+  'marca-texto', 'marca-tam', 'marca-opac', 'nome-prefixo', 'nome-sufixo', 'nome-lote-on', 'nome-lote',
+];
+const GEOMETRIA = ['rot', 'fh', 'fv'];   // vale só para a sessão: fica fora das configurações salvas e predefinições
+const COM_ALVO = ['JPEG', 'WEBP', 'AVIF', 'PNG', 'GIF', 'ORIGINAL'];
+const ANIMADOS = ['GIF', 'WEBP', 'PNG', 'ORIGINAL'];
+const pct = v => v + '%';
+const RANGES = {
+  qualidade: v => v, nitidez: pct, percentual: pct, brilho: pct, contraste: pct, saturacao: pct,
+  temperatura: v => (v > 0 ? '+' : '') + v, realce: pct, desfoque: v => (+v).toFixed(1),
+  borda: pct, 'marca-tam': pct, 'marca-opac': pct,
+};
+const chk = id => $(id).checked;
 
-function range(id, fmt) {
-  const el = $(id);
-  const upd = () => {
+function sincronizar() {
+  Object.entries(SEGS).forEach(([k, id]) =>
+    $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === String(st[k]))));
+  Object.entries(PALETAS).forEach(([k, [id, corId]]) => {
+    let achou = false;
+    $(id).querySelectorAll('button.sw').forEach(b => { const on = b.dataset.v === st[k]; b.classList.toggle('on', on); achou ||= on; });
+    const pick = $(corId).parentElement;
+    pick.classList.toggle('on', !achou);
+    if (!achou && /^#[0-9a-f]{6}$/i.test(st[k])) { $(corId).value = st[k]; pick.style.background = st[k]; }
+  });
+  Object.entries(RANGES).forEach(([id, fmt]) => {
+    const el = $(id);
     el.style.setProperty('--p', ((el.value - el.min) / (el.max - el.min) * 100) + '%');
     if ($(id + '-out')) $(id + '-out').textContent = fmt(el.value);
-  };
-  el.addEventListener('input', () => { upd(); atualizar(); });
-  upd();
-  return upd;
-}
-range('qualidade', v => v);
-range('nitidez', v => v + '%');
-range('percentual', v => v + '%');
-$('pct-out').textContent = $('percentual').value + '%';
-const ajustes = ['brilho', 'contraste', 'saturacao'].map(id => range(id, v => v + '%'));
-
-['largura', 'altura', 'alvo'].forEach(id => $(id).addEventListener('input', atualizar));
-$('alvo-on').addEventListener('change', () => { $('alvo').disabled = !$('alvo-on').checked; atualizar(); });
-$('rostos').addEventListener('change', atualizar);
-$('meta').addEventListener('change', atualizar);
-$('fundo-on').addEventListener('change', () => { $('fundo-sub').classList.toggle('off', !$('fundo-on').checked); atualizar(); });
-$('swatches').querySelectorAll('.sw').forEach(sw => {
-  if (sw.tagName !== 'BUTTON') return;
-  sw.addEventListener('click', () => {
-    $('swatches').querySelectorAll('.sw').forEach(x => x.classList.remove('on'));
-    sw.classList.add('on');
-    st.fundo = sw.dataset.v;
-    atualizar();
   });
+  const completar = st.prop && st.propModo === 'completar';
+  $('qualidade-wrap').hidden = !LOSSY.includes(st.formato);
+  $('alvo-wrap').hidden = !COM_ALVO.includes(st.formato);
+  $('alvo').disabled = !chk('alvo-on');
+  $('upscale-sub').classList.toggle('off', st.escala === 1);
+  $('redim-px').hidden = $('redim-hint').hidden = st.redim !== 'px';
+  $('redim-pct').hidden = st.redim !== 'pct';
+  $('seg-prop-modo').hidden = !st.prop;
+  $('n-prop').innerHTML = t(completar ? 'tam.completar.hint' : 'tam.crop.hint');
+  $('fundo-sub').classList.toggle('off', !chk('fundo-on'));
+  $('borda-sub').classList.toggle('off', !chk('borda-on'));
+  $('borda-cor-wrap').classList.toggle('off', !chk('borda-on') && !completar);
+  $('marca-sub').hidden = !st.marca;
+  $('marca-texto-wrap').hidden = $('swatches-marca').hidden = st.marca !== 'texto';
+  $('marca-logo-wrap').hidden = st.marca !== 'logo';
+  const lote = chk('nome-lote-on');
+  $('nome-lote').disabled = !lote;
+  $('nome-prefixo').disabled = $('nome-sufixo').disabled = lote;
+  $('flip-h').classList.toggle('on', st.fh);
+  $('flip-v').classList.toggle('on', st.fv);
+  notaMetodo();
+}
+
+// --- eventos: cada controle só muda o estado e pede para atualizar
+Object.entries(SEGS).forEach(([k, id]) => $(id).querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+  if (b.disabled) return;
+  st[k] = k === 'escala' ? +b.dataset.v : b.dataset.v;
+  atualizar();
+  if ((k === 'prop' || k === 'propModo') && corteAtivo) iniciarCorte();
+})));
+Object.entries(PALETAS).forEach(([k, [id, corId]]) => {
+  $(id).querySelectorAll('button.sw').forEach(b => b.addEventListener('click', () => { st[k] = b.dataset.v; atualizar(); }));
+  $(corId).addEventListener('input', () => { st[k] = $(corId).value; atualizar(); });
 });
-$('cor').addEventListener('input', () => {
-  $('swatches').querySelectorAll('.sw').forEach(x => x.classList.remove('on'));
-  $('cor').parentElement.classList.add('on');
-  $('cor').parentElement.style.background = $('cor').value;
-  st.fundo = $('cor').value; atualizar();
-});
+CAMPOS.forEach(id => $(id).addEventListener($(id).type === 'checkbox' ? 'change' : 'input', atualizar));
 
 // girar/espelhar não estraga o corte: ele é guardado em coordenadas da imagem original
 function geometria(fn) { return () => { fn(); if (corteAtivo) iniciarCorte(); atualizar(); }; }
@@ -128,25 +147,242 @@ $('flip-v').addEventListener('click', geometria(() => { st.fv = !st.fv; }));
 $('reset-aj').addEventListener('click', geometria(() => {
   st.rot = 0; st.fh = st.fv = false;
   ['brilho', 'contraste', 'saturacao'].forEach(id => $(id).value = 100);
-  ajustes.forEach(f => f());
+  ['temperatura', 'realce', 'desfoque'].forEach(id => $(id).value = 0);
+  $('auto').checked = $('pb').checked = false;
 }));
 
+// --- logo da marca d'água: fica na memória e, se for pequeno, também salvo no navegador
+let marcaLogo = null;   // { file, img }
+const CHAVE_LOGO = 'revela-marca-logo';
+function carregarLogo(file, salvar = true) {
+  const img = new Image();
+  img.onload = () => {
+    marcaLogo = { file, img };
+    $('marca-logo-nome').textContent = file.name;
+    $('marca-logo-nome').removeAttribute('data-i18n');
+    atualizar();
+  };
+  img.onerror = () => toast(t('drop.none'), true);
+  img.src = URL.createObjectURL(file);
+  if (!salvar) return;
+  try { localStorage.removeItem(CHAVE_LOGO); } catch {}
+  if (file.size > 1.5e6) return;
+  const leitor = new FileReader();
+  leitor.onload = () => { try { localStorage.setItem(CHAVE_LOGO, JSON.stringify({ nome: file.name, url: leitor.result })); } catch {} };
+  leitor.readAsDataURL(file);
+}
+async function restaurarLogo() {
+  try {
+    const salvo = JSON.parse(localStorage.getItem(CHAVE_LOGO) || 'null');
+    if (!salvo) return;
+    const blob = await (await fetch(salvo.url)).blob();
+    carregarLogo(new File([blob], salvo.nome, { type: blob.type }), false);
+  } catch {}
+}
+$('marca-logo-btn').addEventListener('click', () => $('marca-logo-input').click());
+$('marca-logo-input').addEventListener('change', e => { if (e.target.files[0]) carregarLogo(e.target.files[0]); e.target.value = ''; });
+
+// --- nome dos arquivos de saída
+const limparNome = s => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').trim();
+function nomeFinal(it) {
+  if (chk('nome-lote-on')) {
+    const digitos = Math.max(2, String(itens.length).length);
+    return `${limparNome($('nome-lote').value) || 'imagem'}_${String(itens.indexOf(it) + 1).padStart(digitos, '0')}`;
+  }
+  return limparNome($('nome-prefixo').value + it.nome + $('nome-sufixo').value) || 'imagem';
+}
+
 function opcoes() {
+  const texto = $('marca-texto').value.trim();
+  const marca = st.marca === 'texto' && !texto ? '' : st.marca;
   return {
     formato: st.formato,
     qualidade: $('qualidade').value,
-    alvo_kb: $('alvo-on').checked && !$('alvo-wrap').hidden ? Math.max(5, +$('alvo').value || 0) : 0,
-    remover_metadados: $('meta').checked ? 1 : 0,
+    alvo_kb: chk('alvo-on') && COM_ALVO.includes(st.formato) ? Math.max(5, +$('alvo').value || 0) : 0,
+    remover_metadados: chk('meta') ? 1 : 0,
     rotacao: st.rot, espelhar_h: st.fh ? 1 : 0, espelhar_v: st.fv ? 1 : 0,
-    proporcao: st.prop,
+    proporcao: st.prop, proporcao_modo: st.propModo,
     redim_modo: st.redim, largura: +$('largura').value || 0, altura: +$('altura').value || 0, percentual: $('percentual').value,
+    auto_ajuste: chk('auto') ? 1 : 0, pb: chk('pb') ? 1 : 0,
     brilho: $('brilho').value / 100, contraste: $('contraste').value / 100, saturacao: $('saturacao').value / 100,
+    temperatura: +$('temperatura').value, realce: $('realce').value / 100, desfoque: +$('desfoque').value,
     escala: st.escala, metodo: st.metodo, nitidez: $('nitidez').value / 100,
-    rostos: $('rostos').checked ? 1 : 0,
-    remover_fundo: $('fundo-on').checked ? 1 : 0, fundo: st.fundo,
+    rostos: chk('rostos') ? 1 : 0,
+    remover_fundo: chk('fundo-on') ? 1 : 0, fundo: st.fundo,
+    borda: chk('borda-on') ? +$('borda').value : 0, borda_lados: st.bordaLados, borda_cor: st.bordaCor,
+    marca, marca_texto: texto, marca_tam: +$('marca-tam').value, marca_opacidade: +$('marca-opac').value,
+    marca_pos: st.marcaPos, marca_cor: st.marcaCor,
   };
 }
 const usaIA = o => o.escala > 1 || o.rostos || o.remover_fundo;
+// margens da borda em pixels (mesma conta do servidor: % do maior lado)
+function margensBorda(w, h, o) {
+  if (!o.borda) return [0, 0];
+  const m = Math.round(Math.max(w, h) * o.borda / 100);
+  return [o.borda_lados === 'vertical' ? 0 : m, o.borda_lados === 'laterais' ? 0 : m];
+}
+// faixas para completar a proporção sem cortar: [esquerda, topo, direita, base]
+function preenchimento(W, H, o) {
+  if (!o.proporcao || o.proporcao_modo !== 'completar') return [0, 0, 0, 0];
+  const r = PROP[o.proporcao];
+  if (W / H > r) { const e = Math.max(0, Math.round(W / r) - H); return [0, Math.floor(e / 2), 0, e - Math.floor(e / 2)]; }
+  const e = Math.max(0, Math.round(H * r) - W);
+  return [Math.floor(e / 2), 0, e - Math.floor(e / 2), 0];
+}
+// proporção que trava o corte (no modo "completar" o corte é livre)
+const travaCorte = o => o.proporcao && o.proporcao_modo === 'cortar' ? PROP[o.proporcao] : 0;
+
+// ================= estado: salvar, predefinições, desfazer =================
+function estado(comGeometria = true) {
+  const s = { ...st };
+  if (!comGeometria) GEOMETRIA.forEach(k => delete s[k]);
+  const campos = {};
+  CAMPOS.forEach(id => { const el = $(id); campos[id] = el.type === 'checkbox' ? el.checked : el.value; });
+  return { st: s, campos };
+}
+function aplicarEstado(e, { silencioso = false } = {}) {
+  Object.entries(e.st || {}).forEach(([k, v]) => { if (k in st) st[k] = v; });
+  Object.entries(e.campos || {}).forEach(([id, v]) => {
+    const el = $(id);
+    if (!el) return;
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+  });
+  if (!metodoOk[st.metodo]) st.metodo = ['realesrgan', 'fsrcnn', 'classico'].find(m => metodoOk[m]);
+  if (!STATUS.rostos.disponivel) $('rostos').checked = false;
+  if (!STATUS.fundo.disponivel) $('fundo-on').checked = false;
+  if (silencioso) return;
+  atualizar();
+  if (corteAtivo) iniciarCorte();
+}
+
+const CHAVE_CONFIG = 'revela-config-v1';
+const CHAVE_PRESETS = 'revela-presets-v1';
+let PADRAO = null;          // estado inicial da página: base das predefinições e do "padrão"
+let salvarT = null;
+function salvarConfig() {
+  if (!PADRAO) return;
+  clearTimeout(salvarT);
+  salvarT = setTimeout(() => { try { localStorage.setItem(CHAVE_CONFIG, JSON.stringify(estado(false))); } catch {} }, 300);
+}
+
+// predefinições prontas: só o que muda em relação ao padrão
+const PRESETS = [
+  { id: 'perfil', st: { formato: 'JPEG', prop: '1:1', propModo: 'cortar', redim: 'px' }, campos: { largura: 800, altura: 800 } },
+  { id: 'story', st: { formato: 'JPEG', prop: '9:16', propModo: 'completar', bordaCor: 'auto', redim: 'px' }, campos: { largura: 1080, altura: 1920 } },
+  { id: 'whatsapp', st: { formato: 'JPEG', redim: 'px' }, campos: { largura: 1600, 'alvo-on': true, alvo: 300 } },
+  { id: 'web', st: { formato: 'WEBP', redim: 'px' }, campos: { largura: 1920, qualidade: 82 } },
+  { id: 'loja', st: { formato: 'JPEG', prop: '1:1', propModo: 'completar', fundo: '#ffffff', bordaCor: '#ffffff', redim: 'px' },
+    campos: { 'fundo-on': true, 'borda-on': true, borda: 6, largura: 1200, altura: 1200 } },
+  { id: 'icone', st: { formato: 'ICO', prop: '1:1', propModo: 'completar', bordaCor: '' } },
+];
+const copia = o => JSON.parse(JSON.stringify(o));
+function meusPresets() { try { return JSON.parse(localStorage.getItem(CHAVE_PRESETS) || '[]'); } catch { return []; } }
+function guardarPresets(lista) { try { localStorage.setItem(CHAVE_PRESETS, JSON.stringify(lista)); } catch {} }
+
+// marca d'água, nomes e privacidade são escolhas da pessoa: as predefinições prontas não mexem
+const PESSOAIS = { st: ['marca', 'marcaPos', 'marcaCor'],
+  campos: ['marca-texto', 'marca-tam', 'marca-opac', 'nome-prefixo', 'nome-sufixo', 'nome-lote-on', 'nome-lote', 'meta'] };
+function usarPreset(p, nome, { tudo = false } = {}) {
+  const e = copia(PADRAO);
+  if (!tudo) {
+    const atual = estado(false);
+    PESSOAIS.st.forEach(k => { e.st[k] = atual.st[k]; });
+    PESSOAIS.campos.forEach(k => { e.campos[k] = atual.campos[k]; });
+  }
+  Object.assign(e.st, p.st || {});
+  Object.assign(e.campos, p.campos || {});
+  aplicarEstado(e);
+  toast(t('preset.aplicado', { p: nome }));
+}
+let salvandoPreset = false;
+function renderPresets() {
+  const lista = $('presets-list');
+  lista.innerHTML = '';
+  const chip = (texto, titulo, fn, cls = '') => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'pchip ' + cls; b.textContent = texto; if (titulo) b.title = titulo;
+    b.addEventListener('click', fn);
+    lista.appendChild(b);
+    return b;
+  };
+  chip('↺ ' + t('preset.padrao'), t('preset.padrao.d'), () => usarPreset({}, t('preset.padrao'), { tudo: true }), 'reset');
+  PRESETS.forEach(p => chip(t('preset.' + p.id), t('preset.' + p.id + '.d'), () => usarPreset(p, t('preset.' + p.id))));
+  meusPresets().forEach((p, i) => {
+    const b = chip(p.nome, '', () => { aplicarEstado(copia(p.e)); toast(t('preset.aplicado', { p: p.nome })); }, 'meu');
+    const x = document.createElement('span');
+    x.className = 'x'; x.textContent = '×'; x.title = t('preset.apagar', { p: p.nome });
+    x.addEventListener('click', ev => {
+      ev.stopPropagation();
+      const l = meusPresets(); l.splice(i, 1); guardarPresets(l); renderPresets();
+    });
+    b.appendChild(x);
+  });
+  if (salvandoPreset) {
+    const inp = document.createElement('input');
+    inp.className = 'pchip-inp'; inp.maxLength = 30; inp.placeholder = t('preset.nome');
+    inp.setAttribute('aria-label', t('preset.nome'));
+    const fim = ok => {
+      if (!salvandoPreset) return;
+      salvandoPreset = false;
+      const nome = inp.value.trim();
+      if (ok && nome) {
+        const l = meusPresets().filter(p => p.nome !== nome);
+        l.push({ nome, e: estado(false) }); guardarPresets(l);
+        toast(t('preset.salvo', { p: nome }));
+      }
+      renderPresets();
+    };
+    inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') fim(true); if (ev.key === 'Escape') fim(false); ev.stopPropagation(); });
+    inp.addEventListener('blur', () => fim(true));
+    lista.appendChild(inp);
+    inp.focus();
+  } else {
+    chip('+ ' + t('preset.salvar'), t('preset.salvar.d'), () => { salvandoPreset = true; renderPresets(); }, 'add');
+  }
+}
+
+// desfazer/refazer: fotos do estado (com giro, espelho e cortes de cada imagem)
+const hist = { pilha: [], pos: -1, ultimo: '', aplicando: false, t: null };
+function fotoHistorico() {
+  const e = estado(true);
+  e.cortes = {};
+  itens.forEach(i => { if (i.corte) e.cortes[i.id] = { ...i.corte }; });
+  return JSON.stringify(e);
+}
+function gravarHistorico() {
+  clearTimeout(hist.t); hist.t = null;
+  const f = fotoHistorico();
+  if (f === hist.ultimo) return;
+  hist.pilha = hist.pilha.slice(0, hist.pos + 1);
+  hist.pilha.push(f);
+  if (hist.pilha.length > 100) hist.pilha.shift();
+  hist.pos = hist.pilha.length - 1; hist.ultimo = f;
+  botoesHistorico();
+}
+function registrarHistorico() {
+  if (hist.aplicando || !PADRAO) return;
+  clearTimeout(hist.t);
+  hist.t = setTimeout(gravarHistorico, 400);
+}
+function irHistorico(d) {
+  if (rodando) return;
+  if (hist.t) gravarHistorico();
+  const p = hist.pos + d;
+  if (p < 0 || p >= hist.pilha.length) return;
+  hist.pos = p; hist.ultimo = hist.pilha[p];
+  const e = JSON.parse(hist.pilha[p]);
+  hist.aplicando = true;
+  itens.forEach(i => { i.corte = e.cortes[i.id] ? { ...e.cortes[i.id] } : null; });
+  aplicarEstado(e);
+  hist.aplicando = false;
+  botoesHistorico();
+}
+function botoesHistorico() {
+  $('desfazer').disabled = hist.pos <= 0;
+  $('refazer').disabled = hist.pos >= hist.pilha.length - 1;
+}
+$('desfazer').addEventListener('click', () => irHistorico(-1));
+$('refazer').addEventListener('click', () => irHistorico(1));
 
 // ================= geometria do corte =================
 // O corte é guardado em frações (0–1) da imagem ORIGINAL; a tela mostra a imagem já
@@ -176,8 +412,13 @@ function prever(it, o) {
   if (!w) return null;
   if (it.corte) { w = Math.max(1, Math.round(it.corte.w * w)); h = Math.max(1, Math.round(it.corte.h * h)); }
   if (o.rotacao % 180) [w, h] = [h, w];
-  if (o.proporcao && !it.corte) { const r = PROP[o.proporcao]; if (w / h > r) w = Math.round(h * r); else h = Math.round(w / r); }
+  const r = it.corte ? 0 : travaCorte(o);
+  if (r) { if (w / h > r) w = Math.round(h * r); else h = Math.round(w / r); }
   w *= o.escala; h *= o.escala;
+  const [mx, my] = margensBorda(w, h, o);
+  w += 2 * mx; h += 2 * my;
+  const [pl, pt, pr, pb] = preenchimento(w, h, o);
+  w += pl + pr; h += pt + pb;
   if (o.redim_modo === 'pct') { w = Math.round(w * o.percentual / 100); h = Math.round(h * o.percentual / 100); }
   else if (o.redim_modo === 'px' && (o.largura || o.altura)) {
     const f = o.largura && o.altura ? Math.min(o.largura / w, o.altura / h) : o.largura ? o.largura / w : o.altura / h;
@@ -187,9 +428,8 @@ function prever(it, o) {
 }
 
 function atualizar() {
+  sincronizar();
   const o = opcoes();
-  $('flip-h').classList.toggle('on', st.fh);
-  $('flip-v').classList.toggle('on', st.fv);
   // resumos nas seções
   const fmtNome = { JPEG: 'JPG', ORIGINAL: t('sum.original') }[o.formato] || o.formato;
   $('v-saida').textContent = fmtNome + (LOSSY.includes(o.formato) ? ' · q' + o.qualidade : '') + (o.alvo_kb ? ` · ≤${o.alvo_kb} KB` : '');
@@ -200,32 +440,46 @@ function atualizar() {
   $('v-ia').textContent = ia.join(' · ') || t('sum.nenhuma');
   const tam = [];
   if (itens.some(i => i.corte)) tam.push(t('sum.corte'));
-  if (o.proporcao) tam.push(o.proporcao);
+  if (o.proporcao) tam.push(o.proporcao + (o.proporcao_modo === 'completar' ? ' ' + t('sum.completa') : ''));
   if (o.redim_modo === 'pct') tam.push(o.percentual + '%');
   if (o.redim_modo === 'px' && (o.largura || o.altura)) tam.push(`${o.largura || 'auto'}×${o.altura || 'auto'}`);
   $('v-tam').textContent = tam.join(' · ') || t('sum.original');
   const aj = [];
   if (o.rotacao) aj.push(o.rotacao + '°');
   if (o.espelhar_h || o.espelhar_v) aj.push(t('sum.espelhado'));
-  if (o.brilho != 1 || o.contraste != 1 || o.saturacao != 1) aj.push(t('sum.cor'));
+  if (o.auto_ajuste) aj.push(t('sum.auto'));
+  if (o.pb) aj.push(t('sum.pb'));
+  if (o.brilho != 1 || o.contraste != 1 || o.saturacao != 1 || o.temperatura) aj.push(t('sum.cor'));
+  if (o.realce || o.desfoque) aj.push(t('sum.foco'));
   $('v-aj').textContent = aj.join(' · ') || t('sum.nenhum');
+  $('n-borda').hidden = !(!o.borda_cor && (o.borda || o.proporcao_modo === 'completar') && ['JPEG', 'BMP', 'PDF'].includes(o.formato));
+  $('v-borda').textContent = o.borda ? t('sum.borda', { p: o.borda }) : t('sum.nenhuma');
+  const marca = o.marca === 'texto' ? `“${o.marca_texto.slice(0, 14)}”` : o.marca === 'logo' ? t('marca.logo') : '';
+  $('v-marca').textContent = marca || t('sum.nenhuma');
   $('v-priv').textContent = o.remover_metadados ? t('sum.semexif') : t('sum.comexif');
+  $('n-anim').hidden = !(itens.some(i => /gif$/i.test(i.file.type)) && !ANIMADOS.includes(o.formato));
 
   const chips = [[fmtNome, false], ...ia.map(x => [x, true]), ...tam.map(x => [x, false]), ...aj.map(x => [x, false])];
+  if (o.borda) chips.push([t('sum.borda', { p: o.borda }), false]);
+  if (marca) chips.push([t('sum.marca'), false]);
   if (o.alvo_kb) chips.push([`≤ ${o.alvo_kb} KB`, false]);
   if (o.remover_metadados) chips.push([t('sum.semexif'), false]);
   $('resume').innerHTML = chips.map(([x, h]) => `<span class="${h ? 'hot' : ''}">${esc(x)}</span>`).join('');
 
   itens.forEach(it => {
-    const el = document.querySelector(`.file[data-id="${it.id}"] .dims`);
+    const el = document.querySelector(`.file[data-id="${it.id}"]`);
     if (!el) return;
     const p = prever(it, o);
     const mudou = p && (p[0] !== it.w || p[1] !== it.h);
-    el.innerHTML = it.w ? `${it.w}×${it.h}` + (mudou ? ` <span class="arrow">→ ${p[0]}×${p[1]}</span>` : '')
+    el.querySelector('.dims').innerHTML = it.w ? `${it.w}×${it.h}` + (mudou ? ` <span class="arrow">→ ${p[0]}×${p[1]}</span>` : '')
       + (it.corte ? ` <span class="cut">✂ ${esc(t('list.cropped'))}</span>` : '') : '…';
+    const final = nomeFinal(it);
+    el.querySelector('.ren').textContent = final !== it.nome ? '→ ' + final : '';
   });
   desenharPrevia();
   validar();
+  salvarConfig();
+  registrarHistorico();
 }
 
 // ================= arquivos =================
@@ -303,7 +557,7 @@ function render() {
       <img alt="">
       <div class="file-meta">
         <input class="file-name" spellcheck="false">
-        <div class="file-info"><span>${kb(it.file.size)}</span><span class="dims"></span></div>
+        <div class="file-info"><span>${kb(it.file.size)}</span><span class="dims"></span><span class="ren"></span></div>
         <div class="prog"><i></i></div>
         <div class="st"></div>
       </div>
@@ -312,7 +566,7 @@ function render() {
     const nm = el.querySelector('.file-name');
     nm.value = it.nome;
     nm.setAttribute('aria-label', t('list.name'));
-    nm.addEventListener('input', () => { it.nome = nm.value; validar(); });
+    nm.addEventListener('input', () => { it.nome = nm.value; atualizar(); });
     nm.addEventListener('click', e => e.stopPropagation());
     el.addEventListener('click', () => selecionar(it));
     pintarStatus(el, it);
@@ -328,18 +582,22 @@ function render() {
     const x = document.createElement('button');
     x.type = 'button'; x.className = 'ib'; x.setAttribute('aria-label', t('list.remove')); x.title = t('list.remove'); x.disabled = rodando;
     x.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-    x.addEventListener('click', e => {
-      e.stopPropagation(); if (rodando) return;
-      if (selId === it.id) sairCorte();
-      liberar(it); itens.splice(i, 1);
-      if (selId === it.id) selId = itens[0]?.id ?? null;
-      pdfResult = null; render();
-    });
+    x.addEventListener('click', e => { e.stopPropagation(); remover(it); });
     acts.appendChild(x);
     list.appendChild(el);
   });
   rodape();
   atualizar();
+}
+
+function remover(it) {
+  if (rodando || !it) return;
+  const i = itens.indexOf(it);
+  if (i < 0) return;
+  if (selId === it.id) sairCorte();
+  liberar(it); itens.splice(i, 1);
+  if (selId === it.id) selId = (itens[i] || itens[i - 1])?.id ?? null;
+  pdfResult = null; render();
 }
 
 function selecionar(it) {
@@ -356,7 +614,7 @@ function textoStatus(it) {
     case 'enviando': return t('st.enviando', { p: Math.round(it.prog || 0) });
     case 'processando': {
       const etapa = it.etapa && t('st.' + it.etapa) !== 'st.' + it.etapa ? t('st.' + it.etapa) : t('st.processando');
-      return it.etapa === 'upscale' && it.prog ? `${etapa} ${Math.round(it.prog)}%` : etapa;
+      return ['upscale', 'quadros'].includes(it.etapa) && it.prog ? `${etapa} ${Math.round(it.prog)}%` : etapa;
     }
     case 'baixando': return t('st.baixando');
     case 'pronto': return it.result ? `✓ ${it.result.filename} · ${kb(it.result.blob.size)}` : '✓';
@@ -368,7 +626,7 @@ function textoStatus(it) {
 function pintarStatus(el, it) {
   el.dataset.st = it.status;
   // barra: upload e upscale têm progresso real; outras etapas ficam "listradas"
-  const determinado = it.status === 'enviando' || (it.status === 'processando' && it.etapa === 'upscale' && it.prog > 0);
+  const determinado = it.status === 'enviando' || (it.status === 'processando' && ['upscale', 'quadros'].includes(it.etapa) && it.prog > 0);
   el.classList.toggle('det', determinado);
   el.querySelector('.prog i').style.width = (determinado ? it.prog || 0 : 0) + '%';
   el.querySelector('.st').textContent = textoStatus(it);
@@ -393,23 +651,25 @@ function rodape() {
 }
 
 function validar() {
-  const inputs = [...document.querySelectorAll('.file-name')];
-  const nomes = inputs.map(i => i.value.trim().toLowerCase());
+  const nomes = itens.map(it => nomeFinal(it).toLowerCase());
   let ok = true;
-  inputs.forEach((inp, i) => {
-    const dup = nomes[i] && nomes.indexOf(nomes[i]) !== i;
-    inp.classList.toggle('dup', !!dup);
+  itens.forEach((it, i) => {
+    const dup = nomes.indexOf(nomes[i]) !== i || nomes.lastIndexOf(nomes[i]) !== i;
+    const inp = document.querySelector(`.file[data-id="${it.id}"] .file-name`);
+    if (inp) inp.classList.toggle('dup', dup);
     if (dup) ok = false;
   });
   const o = opcoes();
   const n = itens.length;
   const pxInvalido = o.redim_modo === 'px' && !o.largura && !o.altura;
+  const semLogo = o.marca === 'logo' && !marcaLogo;
   if (rodando) { botaoRodando(); return ok; }
   $('go').classList.remove('cancel');
-  $('go').disabled = !n || !ok || pxInvalido;
+  $('go').disabled = !n || !ok || pxInvalido || semLogo;
   $('go-label').textContent = !n ? t('go.add')
     : !ok ? t('go.dup')
     : pxInvalido ? t('go.px')
+    : semLogo ? t('go.logo')
     : o.formato === 'PDF' ? t('go.pdf', { n })
     : t(usaIA(o) ? 'go.process' : 'go.convert', { n });
   return ok;
@@ -443,24 +703,46 @@ function desenharPrevia() {
   const cw = rot ? h : w, ch = rot ? w : h;
   // área visível: tudo (editando o corte), o corte manual, ou o corte centralizado da proporção
   let cx = 0, cy = 0, ow = cw, oh = ch;
+  const trava = travaCorte(o);
   if (!corteAtivo && it.corte) {
     const r = paraTela(it.corte, o);
     cx = r.x * cw; cy = r.y * ch; ow = Math.max(1, Math.round(r.w * cw)); oh = Math.max(1, Math.round(r.h * ch));
-  } else if (!corteAtivo && o.proporcao) {
-    const r = PROP[o.proporcao];
-    if (cw / ch > r) { ow = Math.round(ch * r); cx = (cw - ow) / 2; } else { oh = Math.round(cw / r); cy = (ch - oh) / 2; }
+  } else if (!corteAtivo && trava) {
+    if (cw / ch > trava) { ow = Math.round(ch * trava); cx = (cw - ow) / 2; } else { oh = Math.round(cw / trava); cy = (ch - oh) / 2; }
   }
-  cv.width = ow; cv.height = oh;
-  const ctx = cv.getContext('2d');
-  ctx.clearRect(0, 0, ow, oh);
+  // borda e preenchimento da proporção (não aparecem enquanto o corte está sendo editado)
+  const [mx, my] = corteAtivo ? [0, 0] : margensBorda(ow, oh, o);
+  const W = ow + 2 * mx, H = oh + 2 * my;
+  const [pl, pt, pr, pb] = corteAtivo ? [0, 0, 0, 0] : preenchimento(W, H, o);
+  const x0 = pl + mx, y0 = pt + my;
+  cv.width = W + pl + pr; cv.height = H + pt + pb;
+  const ctx = cv.getContext('2d', { willReadFrequently: true });
+  ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.save();
-  ctx.filter = `brightness(${o.brilho}) contrast(${o.contraste}) saturate(${o.saturacao})`;
+  ctx.beginPath(); ctx.rect(x0, y0, ow, oh); ctx.clip();
+  ctx.translate(x0, y0);
+  ctx.filter = filtroPrevia(it, o, ow, oh);
   ctx.translate(-cx, -cy);
   ctx.translate(cw / 2, ch / 2);
   ctx.scale(o.espelhar_h ? -1 : 1, o.espelhar_v ? -1 : 1);
   ctx.rotate(o.rotacao * Math.PI / 180);
   ctx.drawImage(img, -w / 2, -h / 2, w, h);
   ctx.restore();
+
+  const borda = mx || my, preenche = pl || pt || pr || pb;
+  if (borda || preenche) {
+    // a IA não roda na prévia: com remoção de fundo, a cor automática é a cor de fundo escolhida
+    const corDe = lados => o.borda_cor !== 'auto' ? o.borda_cor : o.remover_fundo ? o.fundo : corDaBeirada(ctx, x0, y0, ow, oh, lados);
+    const corB = borda ? corDe(o.borda_lados) : null;
+    const ladosP = pl || pr ? 'laterais' : 'vertical';
+    const coberto = (ladosP === 'laterais' && mx) || (ladosP === 'vertical' && my);
+    const corP = preenche ? (coberto ? corB : corDe(ladosP)) : null;
+    mostrarCorAuto(o.borda_cor === 'auto' ? (borda ? corB : corP) : null);
+    // só as molduras: pixels transparentes da própria imagem continuam transparentes
+    pintarEmVolta(ctx, [0, 0, cv.width, cv.height], [pl, pt, W, H], corP);
+    pintarEmVolta(ctx, [pl, pt, W, H], [x0, y0, ow, oh], corB);
+  }
+  if (!corteAtivo && o.marca) desenharMarca(ctx, cv.width, cv.height, o);
 
   if (corteAtivo) { $('stage-tags').innerHTML = ''; desenharCorte(); return; }
   const tags = [`<span class="tagimg">${esc(t('prev.live'))}</span>`];
@@ -470,6 +752,152 @@ function desenharPrevia() {
   $('stage-tags').innerHTML = tags.join('');
 }
 
+// pinta a área entre o retângulo de fora e o de dentro
+function pintarEmVolta(ctx, [X, Y, W, H], [x, y, w, h], cor) {
+  if (!cor || (X === x && Y === y && W === w && H === h)) return;
+  ctx.fillStyle = cor;
+  ctx.fillRect(X, Y, W, y - Y); ctx.fillRect(X, y + h, W, Y + H - y - h);
+  ctx.fillRect(X, y, x - X, h); ctx.fillRect(x + w, y, X + W - x - w, h);
+}
+
+// ---- filtros da prévia: mesma ordem dos ajustes no servidor
+// (temperatura, nitidez e auto-ajuste não existem em CSS: viram filtros SVG)
+const NS_SVG = 'http://www.w3.org/2000/svg';
+function filtroSvg(id, montar) {
+  if (!document.getElementById(id)) {
+    const svg = $('fx');
+    while (svg.children.length > 24) svg.firstElementChild.remove();
+    const f = document.createElementNS(NS_SVG, 'filter');
+    f.id = id;
+    f.setAttribute('color-interpolation-filters', 'sRGB');
+    montar(f);
+    svg.appendChild(f);
+  }
+  return `url(#${id})`;
+}
+const elSvg = (pai, nome, attrs) => {
+  const el = document.createElementNS(NS_SVG, nome);
+  Object.entries(attrs).forEach(([k, v]) => el.setAttribute(k, v));
+  pai.appendChild(el);
+  return el;
+};
+// níveis do auto-ajuste (autocontraste por canal, cortando 0,5% de cada ponta, como o Pillow)
+function niveisAuto(it) {
+  if (it.niveis) return it.niveis;
+  const c = document.createElement('canvas');
+  const k = Math.min(1, 256 / Math.max(it.img.naturalWidth, it.img.naturalHeight));
+  c.width = Math.max(1, Math.round(it.img.naturalWidth * k)); c.height = Math.max(1, Math.round(it.img.naturalHeight * k));
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(it.img, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height).data;
+  const hist = [0, 1, 2].map(() => new Uint32Array(256));
+  for (let i = 0; i < d.length; i += 4) for (let ch = 0; ch < 3; ch++) hist[ch][d[i + ch]]++;
+  const corte = d.length / 4 * 0.005;
+  it.niveis = hist.map(hh => {
+    let lo = 0, hi = 255, s = 0;
+    for (; lo < 255; lo++) { s += hh[lo]; if (s > corte) break; }
+    s = 0;
+    for (; hi > 0; hi--) { s += hh[hi]; if (s > corte) break; }
+    return hi > lo ? [lo, hi] : [0, 255];
+  });
+  return it.niveis;
+}
+function filtroPrevia(it, o, ow, oh) {
+  const f = [];
+  if (o.auto_ajuste) {
+    const n = niveisAuto(it);
+    f.push(filtroSvg('fxa-' + it.id, el => {
+      const ct = elSvg(el, 'feComponentTransfer', {});
+      ['R', 'G', 'B'].forEach((c, i) => {
+        const [lo, hi] = n[i];
+        elSvg(ct, 'feFunc' + c, { type: 'linear', slope: 255 / (hi - lo), intercept: -lo / (hi - lo) });
+      });
+    }));
+  }
+  f.push(`brightness(${o.brilho}) contrast(${o.contraste}) saturate(${o.saturacao})`);
+  if (o.pb) f.push('grayscale(1)');
+  if (o.temperatura || o.realce) {
+    const k = o.temperatura / 100 * 0.2, a = o.realce * 0.6;
+    f.push(filtroSvg(`fxc-${o.temperatura}-${Math.round(o.realce * 100)}`, el => {
+      if (k) elSvg(el, 'feColorMatrix', { type: 'matrix', values: `${1 + k} 0 0 0 0 0 1 0 0 0 0 0 ${1 - k} 0 0 0 0 0 1 0` });
+      if (a) elSvg(el, 'feConvolveMatrix', { order: 3, preserveAlpha: 'true', edgeMode: 'duplicate',
+        kernelMatrix: `0 ${-a} 0 ${-a} ${1 + 4 * a} ${-a} 0 ${-a} 0` });
+    }));
+  }
+  if (o.desfoque) f.push(`blur(${(o.desfoque / 1000 * Math.max(ow, oh)).toFixed(2)}px)`);
+  return f.join(' ');
+}
+
+// ---- marca d'água na prévia (mesmo tamanho, posição e mosaico do servidor)
+function posicoesMarca(pos, w, h, mw, mh) {
+  const margem = Math.round(Math.min(w, h) * 0.03);
+  if (pos === 'mosaico') {
+    const px = Math.max(1, Math.round(mw * 1.6)), py = Math.max(1, Math.round(mh * 2.6));
+    const out = [];
+    for (let y = -mh, i = 0; y < h + mh; y += py, i++) {
+      const d = Math.floor(px / 2) * (i % 2);
+      for (let x = -mw; x < w + mw; x += px) out.push([x + d, y]);
+    }
+    return out;
+  }
+  const col = ['tl', 'l', 'bl'].includes(pos) ? 'l' : ['tr', 'r', 'br'].includes(pos) ? 'r' : 'c';
+  const lin = ['tl', 't', 'tr'].includes(pos) ? 't' : ['bl', 'b', 'br'].includes(pos) ? 'b' : 'c';
+  return [[{ l: margem, c: Math.floor((w - mw) / 2), r: w - mw - margem }[col],
+    { t: margem, c: Math.floor((h - mh) / 2), b: h - mh - margem }[lin]]];
+}
+function desenharMarca(ctx, w, h, o) {
+  const alvo = Math.max(4, Math.round(Math.min(w, h) * o.marca_tam / 100));
+  let mw, mh, desenhar;
+  ctx.save();
+  ctx.globalAlpha = o.marca_opacidade / 100;
+  if (o.marca === 'texto') {
+    ctx.font = `700 ${alvo}px 'Bricolage Grotesque', system-ui, sans-serif`;
+    ctx.fillStyle = o.marca_cor;
+    ctx.textBaseline = 'alphabetic';
+    const m = ctx.measureText(o.marca_texto);
+    mw = Math.max(1, Math.round(m.actualBoundingBoxLeft + m.actualBoundingBoxRight));
+    mh = Math.max(1, Math.round(m.actualBoundingBoxAscent + m.actualBoundingBoxDescent));
+    desenhar = (x, y) => ctx.fillText(o.marca_texto, x + m.actualBoundingBoxLeft, y + m.actualBoundingBoxAscent);
+  } else {
+    if (!marcaLogo) { ctx.restore(); return; }
+    const im = marcaLogo.img;
+    mh = alvo; mw = Math.max(1, Math.round(im.naturalWidth * alvo / im.naturalHeight));
+    desenhar = (x, y) => ctx.drawImage(im, x, y, mw, mh);
+  }
+  if (o.marca_pos === 'mosaico') {
+    const a = Math.PI / 6;
+    const rw = Math.ceil(mw * Math.cos(a) + mh * Math.sin(a)), rh = Math.ceil(mw * Math.sin(a) + mh * Math.cos(a));
+    posicoesMarca('mosaico', w, h, rw, rh).forEach(([x, y]) => {
+      ctx.save(); ctx.translate(x + rw / 2, y + rh / 2); ctx.rotate(-a); desenhar(-mw / 2, -mh / 2); ctx.restore();
+    });
+  } else {
+    posicoesMarca(o.marca_pos, w, h, mw, mh).forEach(([x, y]) => desenhar(x, y));
+  }
+  ctx.restore();
+}
+
+// cor predominante (mediana) da beirada da imagem nos lados da borda — mesma conta do servidor
+function corDaBeirada(ctx, x0, y0, w, h, lados) {
+  const t = Math.max(1, Math.round(Math.min(w, h) * 0.02));
+  const faixas = [];
+  if (lados !== 'vertical') faixas.push([x0, y0, t, h], [x0 + w - t, y0, t, h]);
+  if (lados !== 'laterais') faixas.push([x0, y0, w, t], [x0, y0 + h - t, w, t]);
+  const hist = [0, 1, 2, 3].map(() => new Uint32Array(256));
+  let n = 0;
+  for (const f of faixas) {
+    const d = ctx.getImageData(...f).data;
+    for (let i = 0; i < d.length; i += 4) { for (let c = 0; c < 4; c++) hist[c][d[i + c]]++; n++; }
+  }
+  const med = hist.map(hh => { let s = 0; for (let v = 0; v < 256; v++) { s += hh[v]; if (s * 2 > n) return v; } return 255; });
+  if (med[3] < 128) return '';
+  return '#' + med.slice(0, 3).map(v => v.toString(16).padStart(2, '0')).join('');
+}
+function mostrarCorAuto(cor) {
+  const sw = $('sw-auto');
+  sw.style.setProperty('--sw-auto', cor || 'var(--paper-2)');
+  sw.style.setProperty('--sw-auto-tr', cor === '' ? 'conic-gradient(#ddd 25%, #fff 0 50%, #ddd 0 75%, #fff 0) 0 0 / 10px 10px' : 'none');
+}
+
 // ================= corte manual =================
 const box = $('crop-box');
 const itemSel = () => itens.find(i => i.id === selId);
@@ -477,9 +905,9 @@ const itemSel = () => itens.find(i => i.id === selId);
 function dimsTela(it, o) { return o.rotacao % 180 ? [it.h, it.w] : [it.w, it.h]; }
 
 function corteCentral(it, o) {
-  if (!o.proporcao) return { x: 0, y: 0, w: 1, h: 1 };
+  const r = travaCorte(o);
+  if (!r) return { x: 0, y: 0, w: 1, h: 1 };
   const [W, H] = dimsTela(it, o);
-  const r = PROP[o.proporcao];
   if (W / H > r) { const w = H * r / W; return { x: (1 - w) / 2, y: 0, w, h: 1 }; }
   const h = W / r / H; return { x: 0, y: (1 - h) / 2, w: 1, h };
 }
@@ -490,11 +918,12 @@ function iniciarCorte() {
   const o = opcoes();
   corteAtivo = true;
   // com proporção escolhida, o retângulo atual pode não respeitar a proporção: recomeça centralizado
-  corteTela = it.corte && !o.proporcao ? paraTela(it.corte, o) : corteCentral(it, o);
-  if (it.corte && o.proporcao) {
+  const trava = travaCorte(o);
+  corteTela = it.corte && !trava ? paraTela(it.corte, o) : corteCentral(it, o);
+  if (it.corte && trava) {
     const atual = paraTela(it.corte, o);
     const [W, H] = dimsTela(it, o);
-    if (Math.abs(atual.w * W / (atual.h * H) - PROP[o.proporcao]) < 0.01) corteTela = atual;
+    if (Math.abs(atual.w * W / (atual.h * H) - trava) < 0.01) corteTela = atual;
   }
   $('crop').hidden = false; $('tools-crop').hidden = false; $('stage').classList.add('cropping');
   desenharPrevia();
@@ -560,7 +989,7 @@ $('crop-all').addEventListener('click', () => {
       const [ax, ay] = arrasto.ancora;
       const dx = p[0] >= ax ? 1 : -1, dy = p[1] >= ay ? 1 : -1;
       let w = Math.abs(p[0] - ax), h = Math.abs(p[1] - ay);
-      const prop = PROP[st.prop];
+      const prop = travaCorte(opcoes());
       if (prop) {  // trava a proporção (em pixels, não em frações)
         const [W, H] = dimsTela(itemSel(), opcoes());
         if (w * W / (h * H || 1e-9) > prop) w = h * H * prop / W; else h = w * W / prop / H;
@@ -584,10 +1013,62 @@ $('crop-all').addEventListener('click', () => {
   area.addEventListener('pointercancel', soltar);
 })();
 
+// ================= atalhos de teclado =================
+const ATALHOS = [
+  ['Ctrl + Enter', 'kb.go'], ['Ctrl + Z', 'kb.undo'], ['Ctrl + Shift + Z · Ctrl + Y', 'kb.redo'], ['Ctrl + O', 'kb.open'],
+  ['Ctrl + V', 'kb.paste'], ['R · Shift + R', 'kb.rot'], ['H · V', 'kb.flip'], ['C', 'kb.crop'],
+  ['← →', 'kb.nav'], ['Delete', 'kb.del'], ['Esc · Enter', 'kb.cropkeys'], ['?', 'kb.help'],
+];
+function abrirAtalhos(abrir = $('atalhos').hidden) {
+  $('atalhos-lista').innerHTML = ATALHOS.map(([k, d]) =>
+    `<dt>${k.split(' · ').map(x => `<kbd>${esc(x)}</kbd>`).join(' ')}</dt><dd>${esc(t(d))}</dd>`).join('');
+  $('atalhos').hidden = !abrir;
+  $('atalhos-btn').setAttribute('aria-expanded', String(abrir));
+}
+$('atalhos-btn').addEventListener('click', e => { e.stopPropagation(); abrirAtalhos(); });
+document.addEventListener('click', e => { if (!$('atalhos').hidden && !$('atalhos').contains(e.target)) abrirAtalhos(false); });
+
+const editando = el => el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+function navegar(d) {
+  if (itens.length < 2) return false;
+  const i = itens.findIndex(x => x.id === selId);
+  selecionar(itens[(i + d + itens.length) % itens.length]);
+  document.querySelector('.file.sel')?.scrollIntoView({ block: 'nearest' });
+  return true;
+}
 document.addEventListener('keydown', e => {
-  if (!corteAtivo) return;
-  if (e.key === 'Escape') $('crop-cancel').click();
-  if (e.key === 'Enter') $('crop-apply').click();
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key === 'Enter') { e.preventDefault(); if (!$('go').disabled) $('go').click(); return; }
+  if (corteAtivo) {
+    if (e.key === 'Escape') $('crop-cancel').click();
+    if (e.key === 'Enter') $('crop-apply').click();
+    return;
+  }
+  if (e.key === 'Escape' && !$('atalhos').hidden) { abrirAtalhos(false); return; }
+  if (editando(e.target)) return;
+  if (mod && !e.altKey) {
+    const k = e.key.toLowerCase();
+    if (k === 'z' && !e.shiftKey) irHistorico(-1);
+    else if (k === 'z' || k === 'y') irHistorico(1);
+    else if (k === 'o') input.click();
+    else return;
+    e.preventDefault();
+    return;
+  }
+  if (e.altKey || mod || rodando) return;
+  switch (e.key) {
+    case 'r': $('rot-r').click(); break;
+    case 'R': $('rot-l').click(); break;
+    case 'h': case 'H': $('flip-h').click(); break;
+    case 'v': case 'V': $('flip-v').click(); break;
+    case 'c': case 'C': iniciarCorte(); break;
+    case 'Delete': remover(itemSel()); break;
+    case 'ArrowRight': case 'ArrowDown': if (!navegar(1)) return; break;
+    case 'ArrowLeft': case 'ArrowUp': if (!navegar(-1)) return; break;
+    case '?': abrirAtalhos(); break;
+    default: return;
+  }
+  e.preventDefault();
 });
 
 // ================= processamento =================
@@ -639,8 +1120,9 @@ const api = (url, opts = {}) => fetch(url, { ...opts, headers: { 'Accept-Languag
 async function processarItem(it, o) {
   const fd = new FormData();
   fd.append('imagem', it.file);
-  fd.append('nome', it.nome);
+  fd.append('nome', nomeFinal(it));
   Object.entries(o).forEach(([k, v]) => fd.append(k, v));
+  if (o.marca === 'logo' && marcaLogo) fd.append('marca_logo', marcaLogo.file);
   if (it.corte) fd.append('corte', textoCorte(it.corte));
 
   it.status = 'enviando'; it.prog = 0; atualizarItem(it);
@@ -673,7 +1155,7 @@ async function processarItem(it, o) {
   const r = await api(`/tarefas/${it.tarefa}/resultado`);
   if (!r.ok) throw new Error(lerErro(r, await r.text()));
   const h = {};
-  ['Antes', 'Depois', 'Metodo', 'Rostos', 'Qualidade', 'Reduzida'].forEach(k => h[k] = r.headers.get('X-' + k));
+  ['Antes', 'Depois', 'Metodo', 'Rostos', 'Qualidade', 'Reduzida', 'Quadros', 'Animacao'].forEach(k => h[k] = r.headers.get('X-' + k));
   const blob = await r.blob();
   it.tarefa = null;
   return { blob, filename: nomeDoArquivo(r.headers.get('Content-Disposition')), h };
@@ -752,6 +1234,7 @@ async function processarLote(o) {
 
   const ok = itens.filter(i => i.result).length, err = itens.filter(i => i.status === 'erro').length;
   if (err) toast(t('toast.partial', { ok, err, e: itens.find(i => i.erro)?.erro }), true);
+  else if (itens.some(i => i.result?.h?.Animacao)) toast(t('toast.estatica'), true);
   else toast(itens.length > 1 ? t('toast.done', { n: ok }) : t('toast.done.1'));
   if (itens.length > 1 && ok) mostrarResultado(itens.find(i => i.id === selId && i.result) || itens.find(i => i.result));
 }
@@ -760,8 +1243,9 @@ async function processarLote(o) {
 async function gerarPdf(o) {
   pdfResult = 'gerando'; botaoRodando();
   const fd = new FormData();
-  itens.forEach(it => { fd.append('imagens', it.file); fd.append('nomes', it.nome); fd.append('cortes', textoCorte(it.corte)); });
+  itens.forEach(it => { fd.append('imagens', it.file); fd.append('nomes', nomeFinal(it)); fd.append('cortes', textoCorte(it.corte)); });
   Object.entries(o).forEach(([k, v]) => fd.append(k, v));
+  if (o.marca === 'logo' && marcaLogo) fd.append('marca_logo', marcaLogo.file);
   // o xhr fica no primeiro item para o botão Cancelar conseguir abortar
   const xhr = await postar('/processar', fd, p => {
     itens.forEach(it => { it.status = p < 1 ? 'enviando' : 'processando'; it.prog = p * 100; atualizarItem(it); });
@@ -852,6 +1336,8 @@ function mostrarResultado(it) {
   if (h.Rostos !== null) chips.push(`<span class="chip">${esc(t('chip.rostos'))} <b>${esc(h.Rostos)}</b></span>`);
   if (h.Qualidade) chips.push(`<span class="chip">${esc(t('chip.qualidade'))} <b>${esc(h.Qualidade)}</b></span>`);
   if (h.Reduzida) chips.push(`<span class="chip hot">${esc(t('chip.reduzida'))}</span>`);
+  if (h.Quadros) chips.push(`<span class="chip">${esc(t('chip.animacao'))} <b>${esc(t('chip.quadros', { q: h.Quadros }))}</b></span>`);
+  if (h.Animacao) chips.push(`<span class="chip hot">${esc(t('chip.estatica'))}</span>`);
   chips.push(`<span class="chip"><b>${kb(it.file.size)}</b> → <b>${kb(r.blob.size)}</b></span>`);
   $('chips').innerHTML = chips.join('');
 }
@@ -898,5 +1384,19 @@ function aplicarIdioma() {
   render();
   if (ultimoResultado && !$('result').hidden) mostrarResultado(ultimoResultado);
 }
-$('lang').addEventListener('change', e => { mudarIdioma(e.target.value); aplicarIdioma(); });
-aplicarIdioma();
+function aplicarIdiomaTudo() {
+  aplicarIdioma();
+  renderPresets();
+  if (!$('atalhos').hidden) abrirAtalhos(true);
+}
+$('lang').addEventListener('change', e => { mudarIdioma(e.target.value); aplicarIdiomaTudo(); });
+
+// ================= início =================
+PADRAO = estado(false);
+try {
+  const salvo = JSON.parse(localStorage.getItem(CHAVE_CONFIG) || 'null');
+  if (salvo) aplicarEstado(salvo, { silencioso: true });
+} catch {}
+restaurarLogo();
+aplicarIdiomaTudo();
+gravarHistorico();

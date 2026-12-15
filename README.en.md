@@ -23,9 +23,11 @@ faces and removes backgrounds with AI, locally too — and on your GPU, if you h
 ## Features
 
 **Conversion**
-- PNG, JPG, WEBP, **AVIF**, BMP, **ICO** and **PDF** (several images become a single PDF)
+- PNG, JPG, WEBP, **AVIF**, GIF, TIFF, BMP, **ICO** and **PDF** (several images become a single PDF)
 - Opens iPhone **HEIC**, TIFF, GIF and everything else Pillow reads
+- **Animated GIF and WEBP** stay animated (as GIF, WEBP or PNG), with every edit applied to each frame
 - **Compress to X KB**: finds the best quality that fits the size you want
+- **File names**: prefix, suffix or batch numbering (`trip_01`, `trip_02`…)
 
 **AI (optional, local)**
 - **Upscale 2×/3×/4×** — Real-ESRGAN (best), FSRCNN (fast) or Lanczos (no AI)
@@ -35,11 +37,17 @@ faces and removes backgrounds with AI, locally too — and on your GPU, if you h
 
 **Editing**
 - **Manual crop** by dragging the area on the preview (with 1:1, 4:5, 16:9… ratio lock), or center crop
-- Resize by pixels or %, rotate, flip, brightness, contrast and saturation with **live preview**
+- **Aspect ratio without cropping**: fits the image into 1:1, 9:16… filled with the background color, a color or transparency
+- **Border** all around, on the sides or top and bottom, with an automatic color that blends into the background
+- Resize by pixels or %, rotate, flip, brightness, contrast, saturation, temperature, sharpness,
+  blur, black and white and **auto-adjust**, all with **live preview**
+- **Watermark** with text or a logo, in 9 positions or tiled, with size and opacity
 - **Strips EXIF metadata** (GPS, camera, date) by default
 
 **Interface**
 - In **English, Portuguese and Spanish**
+- Ready-made **presets** (profile photo, story, chat, website, product, icon) plus your own
+- Remembers your last settings, has **undo/redo** (Ctrl+Z) and **keyboard shortcuts** (press `?`)
 - **Server-side queue**: big batches with queue position, current step, progress and a **cancel button**
 - **Before × after** slider with zoom, individual download or `.zip`
 - **Installable as an app** (PWA) right from the browser
@@ -51,14 +59,14 @@ From the [**Releases**](https://github.com/DanielFA1/revela/releases/latest) pag
 | File | What's inside |
 |---|---|
 | `Revela-…-windows-x64.zip` (~25 MB) | Conversion, compression, crop, adjustments and classic upscale |
-| `Revela-IA-…-windows-x64.zip` | All of the above + Real-ESRGAN, FSRCNN and face restoration (on CPU) |
+| `Revela-IA-…-windows-x64.zip` | All of the above + Real-ESRGAN, FSRCNN, face restoration and background removal (on CPU) |
 
 Extract and double-click `Revela.exe`: the browser opens by itself. Closing the black window quits Revela.
 
 > Windows may warn about an "unknown publisher" because the executable isn't signed. Click
 > *More info → Run anyway*. The build script lives in `packaging/` and the build runs publicly on GitHub Actions.
 
-To **use the GPU** and **remove backgrounds**, install the Python version (below).
+To **use the GPU**, install the Python version (below).
 
 ## Installing with Python
 
@@ -137,6 +145,12 @@ curl -X DELETE http://localhost:5000/tarefas/<id>    # cancel
 
 Error messages follow the `Accept-Language` header (pt, en, es). Every parameter is in
 `revela/pipeline.py` (`Opcoes` class); `corte` is `x,y,width,height` as fractions (0–1) of the original image.
+A logo watermark is sent as a file in the `marca_logo` field:
+
+```bash
+curl -F imagens=@photo.jpg -F marca=logo -F marca_logo=@logo.png -F marca_pos=br \
+     -F proporcao=1:1 -F proporcao_modo=completar http://localhost:5000/processar -o photo.png
+```
 
 ## Privacy
 
@@ -144,6 +158,8 @@ Error messages follow the `Accept-Language` header (pt, en, es). Every parameter
   dropped once downloaded, canceled, or after `REVELA_RESULTADO_MIN` minutes.
 - Responses carrying images are sent with `Cache-Control: no-store`, and the service worker never stores them.
 - The page loads nothing from outside (fonts and icons are served locally).
+- Your settings, presets and watermark logo (if up to 1.5 MB) are kept only in your browser
+  (`localStorage`) for your next visit. None of it goes to the server.
 - The only outside connection is downloading AI models, from each project's official repository.
 
 ## Contributing

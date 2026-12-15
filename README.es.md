@@ -23,9 +23,11 @@ restaura rostros y quita fondos con IA, también en local — y en la GPU, si ti
 ## Qué hace
 
 **Conversión**
-- PNG, JPG, WEBP, **AVIF**, BMP, **ICO** y **PDF** (varias imágenes se convierten en un solo PDF)
+- PNG, JPG, WEBP, **AVIF**, GIF, TIFF, BMP, **ICO** y **PDF** (varias imágenes se convierten en un solo PDF)
 - Abre **HEIC** del iPhone, TIFF, GIF y todo lo que Pillow lee
+- **GIF y WEBP animados** siguen animados (en GIF, WEBP o PNG), con todas las ediciones en cada fotograma
 - **Comprimir hasta X KB**: encuentra la mejor calidad que cabe en el tamaño que quieres
+- **Nombre de los archivos**: prefijo, sufijo o numeración en lote (`viaje_01`, `viaje_02`…)
 
 **IA (opcional, local)**
 - **Ampliación 2×/3×/4×** — Real-ESRGAN (la mejor), FSRCNN (rápida) o Lanczos (sin IA)
@@ -35,11 +37,17 @@ restaura rostros y quita fondos con IA, también en local — y en la GPU, si ti
 
 **Edición**
 - **Recorte manual** arrastrando el área en la vista previa (con bloqueo de proporción 1:1, 4:5, 16:9…), o recorte centrado
-- Redimensionar por píxeles o %, girar, voltear, brillo, contraste y saturación con **vista previa en vivo**
+- **Proporción sin recortar**: completa la imagen hasta 1:1, 9:16… con el color del fondo, un color o transparencia
+- **Borde** alrededor, en los laterales o arriba y abajo, con color automático que se funde con el fondo
+- Redimensionar por píxeles o %, girar, voltear, brillo, contraste, saturación, temperatura, nitidez,
+  desenfoque, blanco y negro y **auto-ajuste**, todo con **vista previa en vivo**
+- **Marca de agua** de texto o logo, en 9 posiciones o en mosaico, con tamaño y opacidad
 - **Quita los metadatos EXIF** (GPS, cámara, fecha) por defecto
 
 **Interfaz**
 - En **español, portugués e inglés**
+- **Ajustes rápidos** listos (foto de perfil, story, WhatsApp, web, producto, icono) y los tuyos propios
+- Recuerda tu última configuración, tiene **deshacer/rehacer** (Ctrl+Z) y **atajos de teclado** (pulsa `?`)
 - **Cola en el servidor**: lotes grandes con posición en la cola, paso actual, progreso y **botón de cancelar**
 - Comparador **antes × después** con lupa, descarga individual o `.zip`
 - **Instalable como app** (PWA) desde el navegador
@@ -51,7 +59,7 @@ En la página de [**Releases**](https://github.com/DanielFA1/revela/releases/lat
 | Archivo | Qué incluye |
 |---|---|
 | `Revela-…-windows-x64.zip` (~25 MB) | Conversión, compresión, recorte, ajustes y ampliación clásica |
-| `Revela-IA-…-windows-x64.zip` | Todo lo anterior + Real-ESRGAN, FSRCNN y restauración de rostros (en la CPU) |
+| `Revela-IA-…-windows-x64.zip` | Todo lo anterior + Real-ESRGAN, FSRCNN, restauración de rostros y quitar fondo (en la CPU) |
 
 Extrae y haz doble clic en `Revela.exe`: el navegador se abre solo. Cerrar la ventana negra cierra Revela.
 
@@ -59,7 +67,7 @@ Extrae y haz doble clic en `Revela.exe`: el navegador se abre solo. Cerrar la ve
 > *Más información → Ejecutar de todas formas*. El script de compilación está en `packaging/` y la
 > compilación se hace públicamente en GitHub Actions.
 
-Para **usar la GPU** y **quitar fondos**, instala la versión Python (abajo).
+Para **usar la GPU**, instala la versión Python (abajo).
 
 ## Instalación con Python
 
@@ -138,6 +146,12 @@ curl -X DELETE http://localhost:5000/tarefas/<id>    # cancela
 
 Los mensajes de error siguen el encabezado `Accept-Language` (pt, en, es). Todos los parámetros están
 en `revela/pipeline.py` (clase `Opcoes`); `corte` es `x,y,ancho,alto` en fracciones (0–1) de la imagen original.
+La marca de agua con logo se envía como archivo en el campo `marca_logo`:
+
+```bash
+curl -F imagens=@foto.jpg -F marca=logo -F marca_logo=@logo.png -F marca_pos=br \
+     -F proporcao=1:1 -F proporcao_modo=completar http://localhost:5000/processar -o foto.png
+```
 
 ## Privacidad
 
@@ -145,6 +159,8 @@ en `revela/pipeline.py` (clase `Opcoes`); `corte` es `x,y,ancho,alto` en fraccio
   cola se borran al descargarse, cancelarse o tras `REVELA_RESULTADO_MIN` minutos.
 - Las respuestas con imágenes llevan `Cache-Control: no-store` y el service worker nunca las guarda.
 - La página no carga nada externo (fuentes e iconos se sirven en local).
+- Tu configuración, tus ajustes rápidos y el logo de la marca de agua (si pesa hasta 1,5 MB) se guardan
+  solo en tu navegador (`localStorage`) para la próxima visita. Nada de eso va al servidor.
 - La única conexión externa es la descarga de los modelos de IA, desde el repositorio oficial de cada uno.
 
 ## Contribuir

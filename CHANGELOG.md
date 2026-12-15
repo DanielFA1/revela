@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.2.0
+
+- **Borda**: margem em volta, nas laterais ou em cima e embaixo, em % do maior lado. A cor
+  automática (padrão) pega a cor da beirada da imagem para a borda se misturar ao fundo; também
+  dá para escolher uma cor ou transparente.
+- **Proporção sem cortar**: "Completar sem cortar" deixa a imagem inteira no meio e preenche até
+  1:1, 9:16… com a cor da borda. Na API: `proporcao_modo=completar`.
+- **Animações**: GIF e WEBP animados continuam animados ao salvar em GIF, WEBP ou PNG (APNG), com
+  corte, ajustes, borda e marca d'água em cada quadro. Em formatos sem animação a interface avisa
+  que só o 1º quadro é usado.
+- **Mais ajustes**: auto-ajuste (autocontraste por canal), preto e branco, temperatura, nitidez e
+  desfoque, todos com prévia ao vivo.
+- **Marca d'água** de texto ou logo, em 9 posições ou em mosaico, com tamanho e opacidade.
+- **Saída em GIF e TIFF** (TIFF com compressão LZW, sem perda).
+- **Nome dos arquivos**: prefixo, sufixo ou numeração em lote.
+- **Predefinições** (foto de perfil, story, WhatsApp, site, produto, ícone) e predefinições próprias.
+- **Lembra as configurações** entre visitas (no `localStorage` do navegador), com **desfazer/refazer**.
+- **Atalhos de teclado**: Ctrl+Enter, Ctrl+Z/Y, Ctrl+O, R, H, V, C, setas, Delete; `?` mostra a lista.
+- **Remoção de fundo no executável com IA** (rembg + ONNX Runtime).
+
 ## 1.1.0
 
 - **Executável para Windows** (PyInstaller): versão leve (~25 MB, arquivo único) e versão com IA,

@@ -1,5 +1,5 @@
 """Revela — conversor, upscale e IA para imagens, 100% local."""
-__version__ = '1.1.0'
+__version__ = '1.2.0'
 
 
 def create_app(**overrides):

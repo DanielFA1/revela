@@ -13,7 +13,7 @@ from .i18n import Erro, idioma_da_requisicao, t
 
 bp = Blueprint('web', __name__)
 
-CABECALHOS_INFO = ('antes', 'depois', 'metodo', 'rostos', 'qualidade', 'reduzida')
+CABECALHOS_INFO = ('antes', 'depois', 'metodo', 'rostos', 'qualidade', 'reduzida', 'quadros', 'animacao')
 
 
 @bp.route('/')
@@ -84,6 +84,13 @@ def _nome(nomes, i, arquivo):
     return os.path.splitext(os.path.basename(arquivo.filename or ''))[0] or f'imagem_{i + 1}'
 
 
+def _opcoes():
+    """Opções do formulário, com o logo da marca d'água (se houver) já validado."""
+    o = pipeline.Opcoes.do_form(request.form)
+    logo = request.files.get('marca_logo')
+    return o.com_logo(logo.read() if logo else None)
+
+
 def _arquivos():
     arquivos = request.files.getlist('imagens') or request.files.getlist('imagem')
     if not arquivos:
@@ -117,7 +124,7 @@ def miniatura():
 def processar():
     """Processa tudo e devolve na mesma resposta (1 arquivo, .zip ou .pdf)."""
     arquivos = _arquivos()
-    o = pipeline.Opcoes.do_form(request.form)
+    o = _opcoes()
     nomes = request.form.getlist('nomes')
     cortes = request.form.getlist('cortes')
 
@@ -178,7 +185,7 @@ def _json_tarefa(tf):
 def criar_tarefa():
     """Uma imagem por tarefa. Responde na hora (202); o processamento acontece na fila."""
     arq = _arquivos()[0]
-    o = pipeline.Opcoes.do_form(request.form)
+    o = _opcoes()
     if o.formato == 'PDF':
         raise Erro('formato_invalido', formato='PDF')  # PDF junta várias imagens: use /processar
     nome = _nome(request.form.getlist('nomes') or [request.form.get('nome', '')], 0, arq)

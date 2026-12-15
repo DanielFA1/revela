@@ -23,9 +23,11 @@ restaura rostos e remove fundo com IA, também local — e na GPU, se você tive
 ## O que faz
 
 **Conversão**
-- PNG, JPG, WEBP, **AVIF**, BMP, **ICO** e **PDF** (várias imagens viram um PDF só)
+- PNG, JPG, WEBP, **AVIF**, GIF, TIFF, BMP, **ICO** e **PDF** (várias imagens viram um PDF só)
 - Abre **HEIC** do iPhone, TIFF, GIF e o resto que o Pillow lê
+- **GIF e WEBP animados** continuam animados (em GIF, WEBP ou PNG), com todas as edições em cada quadro
 - **Comprimir até X KB**: acha a melhor qualidade que cabe no tamanho que você quer
+- **Nome dos arquivos**: prefixo, sufixo ou numeração em lote (`viagem_01`, `viagem_02`…)
 
 **IA (opcional, local)**
 - **Upscale 2×/3×/4×** — Real-ESRGAN (melhor), FSRCNN (rápido) ou Lanczos (sem IA)
@@ -35,11 +37,17 @@ restaura rostos e remove fundo com IA, também local — e na GPU, se você tive
 
 **Edição**
 - **Corte manual** arrastando a área na prévia (com trava de proporção 1:1, 4:5, 16:9…), ou corte centralizado
-- Redimensionar por pixels ou %, girar, espelhar, brilho, contraste e saturação com **prévia ao vivo**
+- **Proporção sem cortar**: completa a imagem até 1:1, 9:16… com a cor do fundo, uma cor ou transparente
+- **Borda** em volta, nas laterais ou em cima e embaixo, com cor automática que se mistura ao fundo
+- Redimensionar por pixels ou %, girar, espelhar, brilho, contraste, saturação, temperatura, nitidez,
+  desfoque, preto e branco e **auto-ajuste**, tudo com **prévia ao vivo**
+- **Marca d'água** de texto ou logo, em 9 posições ou em mosaico, com tamanho e opacidade
 - **Remove metadados EXIF** (GPS, câmera, data) por padrão
 
 **Interface**
 - Em **português, inglês e espanhol**
+- **Predefinições** prontas (foto de perfil, story, WhatsApp, site, produto, ícone) e as suas próprias
+- Lembra as últimas configurações, tem **desfazer/refazer** (Ctrl+Z) e **atalhos de teclado** (tecle `?`)
 - **Fila no servidor**: lotes grandes com posição na fila, etapa atual, progresso e **botão de cancelar**
 - Comparador **antes × depois** com lupa, download individual ou `.zip`
 - **Instalável como app** (PWA) direto do navegador
@@ -51,7 +59,7 @@ Na página de [**Releases**](https://github.com/DanielFA1/revela/releases/latest
 | Arquivo | O que tem |
 |---|---|
 | `Revela-…-windows-x64.zip` (~25 MB) | Conversão, compressão, corte, ajustes e upscale clássico |
-| `Revela-IA-…-windows-x64.zip` | Tudo acima + Real-ESRGAN, FSRCNN e restauração de rostos (na CPU) |
+| `Revela-IA-…-windows-x64.zip` | Tudo acima + Real-ESRGAN, FSRCNN, restauração de rostos e remoção de fundo (na CPU) |
 
 Extraia e dê dois cliques em `Revela.exe`: o navegador abre sozinho. Fechar a janela preta encerra o Revela.
 
@@ -59,7 +67,7 @@ Extraia e dê dois cliques em `Revela.exe`: o navegador abre sozinho. Fechar a j
 > *Mais informações → Executar assim mesmo*. O código que gera o executável está em `packaging/` e
 > o build roda no GitHub Actions, à vista de todos.
 
-Para **usar a GPU** e **remover fundo**, instale pela versão Python (abaixo).
+Para **usar a GPU**, instale pela versão Python (abaixo).
 
 ## Instalação com Python
 
@@ -138,7 +146,12 @@ curl -X DELETE http://localhost:5000/tarefas/<id>    # cancela
 
 Mensagens de erro vêm no idioma do cabeçalho `Accept-Language` (pt, en, es). Todos os parâmetros
 estão em `revela/pipeline.py` (classe `Opcoes`); `corte` é `x,y,largura,altura` em frações (0–1)
-da imagem original.
+da imagem original. A marca d'água com logo vai como arquivo no campo `marca_logo`:
+
+```bash
+curl -F imagens=@foto.jpg -F marca=logo -F marca_logo=@logo.png -F marca_pos=br \
+     -F proporcao=1:1 -F proporcao_modo=completar http://localhost:5000/processar -o foto.png
+```
 
 ## Privacidade
 
@@ -146,6 +159,8 @@ da imagem original.
   somem ao serem baixados, cancelados ou depois de `REVELA_RESULTADO_MIN` minutos.
 - As respostas com imagens vão com `Cache-Control: no-store`, e o service worker nunca as guarda.
 - A página não carrega nada de fora (fontes e ícones são servidos localmente).
+- Suas configurações, predefinições e o logo da marca d'água (se tiver até 1,5 MB) ficam guardados
+  só no seu navegador (`localStorage`), para a próxima visita. Nada disso vai para o servidor.
 - A única conexão externa é o download dos modelos de IA, do repositório oficial de cada um.
 
 ## Contribuindo

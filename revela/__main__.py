@@ -1,8 +1,10 @@
 """Inicia o Revela:  python -m revela  [--host 0.0.0.0] [--port 5000] [--abrir] [--dev]"""
 import argparse
+import importlib
 import json
 import logging
 import socket
+import sys
 import threading
 import urllib.request
 import webbrowser
@@ -31,6 +33,28 @@ def _porta_livre(host, port, tentativas=20):
     return port  # deixa o servidor mostrar o erro
 
 
+def _verificar_ia():
+    """Importa de verdade cada biblioteca de IA disponível. "Disponível" só diz que o módulo
+    existe; num executável falta às vezes um arquivo que só aparece ao importar."""
+    from . import ia
+
+    testes = {'realesrgan': ('torch', 'spandrel'), 'fsrcnn': ('cv2',), 'rostos': ('torch', 'cv2'),
+              'fundo': ('onnxruntime', 'rembg')}
+    status, falhou = ia.status(), False
+    for nome, modulos in testes.items():
+        if not status[nome]['disponivel']:
+            print(f'{nome}: não incluído')
+            continue
+        try:
+            for mod in modulos:
+                importlib.import_module(mod)
+            print(f'{nome}: ok')
+        except Exception as e:  # noqa: BLE001 — qualquer falha aqui é o que queremos mostrar
+            falhou = True
+            print(f'{nome}: FALHOU — {type(e).__name__}: {e}')
+    return 1 if falhou else 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog='revela', description='Conversor, upscale e IA para imagens — 100%% local.')
     p.add_argument('--host', default=config.host,
@@ -39,8 +63,12 @@ def main(argv=None):
     p.add_argument('--abrir', action='store_true', help='abre o navegador ao iniciar (padrão no executável)')
     p.add_argument('--sem-abrir', action='store_true', help='não abre o navegador, nem no executável')
     p.add_argument('--dev', action='store_true', help='servidor de desenvolvimento do Flask (recarrega ao salvar)')
+    p.add_argument('--verificar-ia', action='store_true',
+                   help='importa as bibliotecas de IA disponíveis e sai (código 1 se alguma falhar)')
     p.add_argument('--version', action='version', version=f'revela {__version__}')
     a = p.parse_args(argv)
+    if a.verificar_ia:
+        sys.exit(_verificar_ia())
     abrir = (a.abrir or EXECUTAVEL) and not a.sem_abrir  # no executável, dois cliques já abrem o navegador
 
     logging.basicConfig(level=logging.INFO, format='%(levelname)s %(name)s: %(message)s')

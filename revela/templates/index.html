@@ -18,6 +18,10 @@
     <div class="logo"><span class="logo-mark"></span>Revela</div>
     <div class="top-right">
       <span class="badge hide-sm" id="srv"><span class="dot"></span><span data-i18n="top.local"></span></span>
+      <button type="button" class="badge kbd-btn hide-sm" id="atalhos-btn" aria-expanded="false" data-i18n-title="kb.title" data-i18n-aria="kb.title">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M9 15h6"/></svg>
+        <span data-i18n="kb.btn"></span>
+      </button>
       <label class="lang">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg>
         <select id="lang" data-i18n-aria="top.lang">
@@ -94,6 +98,14 @@
 
     <!-- DIREITA -->
     <aside class="panel settings">
+      <div class="presets">
+        <span class="presets-label" data-i18n="preset.label"></span>
+        <div class="presets-list" id="presets-list"></div>
+        <div class="hist">
+          <button type="button" class="ib" id="desfazer" disabled data-i18n-title="hist.undo" data-i18n-aria="hist.undo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+          <button type="button" class="ib" id="refazer" disabled data-i18n-title="hist.redo" data-i18n-aria="hist.redo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+        </div>
+      </div>
       <div class="settings-scroll">
        <div class="col">
 
@@ -102,16 +114,19 @@
           <div class="sec">
             <div>
               <div class="label" data-i18n="saida.formato"></div>
-              <div class="seg wrap4" id="seg-formato">
+              <div class="seg wrap5" id="seg-formato">
                 <button type="button" data-v="ORIGINAL" data-i18n="saida.orig"></button>
                 <button type="button" data-v="PNG" class="on">PNG</button>
                 <button type="button" data-v="JPEG">JPG</button>
                 <button type="button" data-v="WEBP">WEBP</button>
                 <button type="button" data-v="AVIF">AVIF</button>
+                <button type="button" data-v="GIF">GIF</button>
+                <button type="button" data-v="TIFF">TIFF</button>
                 <button type="button" data-v="BMP">BMP</button>
                 <button type="button" data-v="ICO">ICO</button>
                 <button type="button" data-v="PDF">PDF</button>
               </div>
+              <p class="note dl" style="margin-top:.5rem" id="n-anim" hidden data-i18n="saida.anim"></p>
             </div>
             <div id="qualidade-wrap" hidden>
               <div class="label"><span data-i18n="saida.qualidade"></span> <output id="qualidade-out"></output></div>
@@ -125,6 +140,21 @@
               <div class="row">
                 <input class="inp" type="number" id="alvo" min="5" step="10" value="500" disabled />
                 <span class="unit">KB</span>
+              </div>
+            </div>
+            <div>
+              <div class="label" data-i18n="sec.nome"></div>
+              <div class="sub" style="gap:.5rem">
+                <div class="row" id="nome-afixos">
+                  <input class="inp" type="text" id="nome-prefixo" maxlength="60" data-i18n-ph="nome.prefixo" data-i18n-aria="nome.prefixo" />
+                  <span class="unit" data-i18n="nome.token"></span>
+                  <input class="inp" type="text" id="nome-sufixo" maxlength="60" data-i18n-ph="nome.sufixo" data-i18n-aria="nome.sufixo" />
+                </div>
+                <div class="row">
+                  <label class="switch"><input type="checkbox" id="nome-lote-on" /><span></span></label>
+                  <span class="label" style="margin:0;white-space:nowrap" data-i18n="nome.lote"></span>
+                  <input class="inp" type="text" id="nome-lote" maxlength="60" disabled data-i18n-ph="nome.lote.ph" data-i18n-aria="nome.lote" />
+                </div>
               </div>
             </div>
           </div>
@@ -145,7 +175,11 @@
                 <button type="button" data-v="9:16">9:16</button>
                 <button type="button" data-v="3:4">3:4</button>
               </div>
-              <p class="note" style="margin-top:.5rem" data-i18n-html="tam.crop.hint"></p>
+              <div class="seg" id="seg-prop-modo" style="margin-top:.45rem">
+                <button type="button" data-v="cortar" class="on" data-i18n="tam.cortar"></button>
+                <button type="button" data-v="completar" data-i18n="tam.completar"></button>
+              </div>
+              <p class="note" style="margin-top:.5rem" id="n-prop" data-i18n-html="tam.crop.hint"></p>
             </div>
             <div>
               <div class="label" data-i18n="tam.redim"></div>
@@ -177,18 +211,35 @@
               <button type="button" class="tbtn" id="rot-r" data-i18n-title="aj.rotr" data-i18n-aria="aj.rotr"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6"/><path d="M20.5 15a9 9 0 1 1-2.2-9.4L21 10"/></svg></button>
               <button type="button" class="tbtn" id="flip-h" data-i18n-title="aj.fliph" data-i18n-aria="aj.fliph"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M8 7l-5 5 5 5V7zM16 7l5 5-5 5V7z"/></svg></button>
               <button type="button" class="tbtn" id="flip-v" data-i18n-title="aj.flipv" data-i18n-aria="aj.flipv"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M7 8l5-5 5 5H7zM7 16l5 5 5-5H7z"/></svg></button>
+              <label class="tbtn chk" data-i18n-title="aj.auto.d"><input type="checkbox" id="auto" /><span data-i18n="aj.auto"></span></label>
+              <label class="tbtn chk" data-i18n-title="aj.pb.d"><input type="checkbox" id="pb" /><span data-i18n="aj.pb"></span></label>
             </div>
             <div><div class="label"><span data-i18n="aj.brilho"></span> <output id="brilho-out"></output></div><input type="range" id="brilho" min="0" max="200" value="100" /></div>
             <div><div class="label"><span data-i18n="aj.contraste"></span> <output id="contraste-out"></output></div><input type="range" id="contraste" min="0" max="200" value="100" /></div>
             <div><div class="label"><span data-i18n="aj.saturacao"></span> <output id="saturacao-out"></output></div><input type="range" id="saturacao" min="0" max="200" value="100" /></div>
+            <div><div class="label"><span data-i18n="aj.temperatura"></span> <output id="temperatura-out"></output></div><input type="range" id="temperatura" min="-100" max="100" value="0" /></div>
+            <div><div class="label"><span data-i18n="aj.realce"></span> <output id="realce-out"></output></div><input type="range" id="realce" min="0" max="100" value="0" /></div>
+            <div><div class="label"><span data-i18n="aj.desfoque"></span> <output id="desfoque-out"></output></div><input type="range" id="desfoque" min="0" max="20" step="0.5" value="0" /></div>
             <button type="button" class="link" id="reset-aj" style="justify-self:start;font-family:var(--mono);font-size:.7rem" data-i18n="aj.reset"></button>
+          </div>
+        </details>
+
+        <details open>
+          <summary><span class="num">04</span><span data-i18n="sec.priv"></span><span class="val" id="v-priv"></span></summary>
+          <div class="sec">
+            <div class="card">
+              <div class="card-head">
+                <div><div class="t" data-i18n="priv.meta"></div><div class="d" data-i18n="priv.meta.d"></div></div>
+                <label class="switch"><input type="checkbox" id="meta" checked /><span></span></label>
+              </div>
+            </div>
           </div>
         </details>
        </div>
        <div class="col">
 
         <details open>
-          <summary><span class="num">04</span><span data-i18n="sec.ia"></span><span class="val" id="v-ia"></span></summary>
+          <summary><span class="num">05</span><span data-i18n="sec.ia"></span><span class="val" id="v-ia"></span></summary>
           <div class="sec">
             <div class="note dev" id="n-dev"></div>
             <div class="card">
@@ -243,16 +294,77 @@
         </details>
 
         <details open>
-          <summary><span class="num">05</span><span data-i18n="sec.priv"></span><span class="val" id="v-priv"></span></summary>
+          <summary><span class="num">06</span><span data-i18n="sec.borda"></span><span class="val" id="v-borda"></span></summary>
           <div class="sec">
             <div class="card">
               <div class="card-head">
-                <div><div class="t" data-i18n="priv.meta"></div><div class="d" data-i18n="priv.meta.d"></div></div>
-                <label class="switch"><input type="checkbox" id="meta" checked /><span></span></label>
+                <div><div class="t" data-i18n="borda"></div><div class="d" data-i18n="borda.d"></div></div>
+                <label class="switch"><input type="checkbox" id="borda-on" /><span></span></label>
+              </div>
+              <div class="sub off" id="borda-sub">
+                <div class="seg" id="seg-borda-lados">
+                  <button type="button" data-v="todos" class="on" data-i18n="borda.todos"></button>
+                  <button type="button" data-v="laterais" data-i18n="borda.laterais"></button>
+                  <button type="button" data-v="vertical" data-i18n="borda.vertical"></button>
+                </div>
+                <div>
+                  <div class="label"><span data-i18n="borda.tam"></span> <output id="borda-out"></output></div>
+                  <input type="range" id="borda" min="1" max="50" value="10" />
+                </div>
+              </div>
+              <div class="sub off" id="borda-cor-wrap">
+                <div class="label" data-i18n="borda.cor"></div>
+                <div class="swatches" id="swatches-borda">
+                  <button type="button" class="sw auto on" id="sw-auto" data-v="auto" data-i18n-title="borda.auto" data-i18n-aria="borda.auto"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 22 1-1h3l9-9"/><path d="M3 21v-3l9-9"/><path d="m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z"/></svg></button>
+                  <button type="button" class="sw" data-v="#ffffff" style="background:#fff" data-i18n-title="ia.cor.branco" data-i18n-aria="ia.cor.branco"></button>
+                  <button type="button" class="sw" data-v="#000000" style="background:#000" data-i18n-title="ia.cor.preto" data-i18n-aria="ia.cor.preto"></button>
+                  <button type="button" class="sw" data-v="#f2eee5" style="background:#f2eee5" data-i18n-title="ia.cor.creme" data-i18n-aria="ia.cor.creme"></button>
+                  <button type="button" class="sw tr" data-v="" data-i18n-title="ia.cor.tr" data-i18n-aria="ia.cor.tr"></button>
+                  <label class="sw pick" data-i18n-title="ia.cor.pick"><input type="color" id="cor-borda" value="#ff4d1c" data-i18n-aria="ia.cor.pick" /></label>
+                </div>
+                <p class="note" id="n-borda" hidden data-i18n="borda.semalpha"></p>
               </div>
             </div>
           </div>
         </details>
+
+
+        <details open>
+          <summary><span class="num">07</span><span data-i18n="sec.marca"></span><span class="val" id="v-marca"></span></summary>
+          <div class="sec">
+            <div class="seg" id="seg-marca">
+              <button type="button" data-v="" class="on" data-i18n="marca.nenhuma"></button>
+              <button type="button" data-v="texto" data-i18n="marca.texto"></button>
+              <button type="button" data-v="logo" data-i18n="marca.logo"></button>
+            </div>
+            <div class="sub" id="marca-sub" hidden>
+              <div id="marca-texto-wrap"><input class="inp" type="text" id="marca-texto" maxlength="200" data-i18n-ph="marca.texto.ph" data-i18n-aria="marca.texto" /></div>
+              <div class="row" id="marca-logo-wrap" hidden>
+                <input type="file" id="marca-logo-input" accept="image/*" hidden />
+                <button type="button" class="btn small" id="marca-logo-btn" data-i18n="marca.logo.btn"></button>
+                <span class="unit" id="marca-logo-nome" data-i18n="marca.logo.nenhum"></span>
+              </div>
+              <div class="row marca-linha">
+                <div class="marca-pos" id="marca-pos" role="group" data-i18n-aria="marca.pos">
+                  <button type="button" data-v="tl"></button><button type="button" data-v="t"></button><button type="button" data-v="tr"></button>
+                  <button type="button" data-v="l"></button><button type="button" data-v="c"></button><button type="button" data-v="r"></button>
+                  <button type="button" data-v="bl"></button><button type="button" data-v="b"></button><button type="button" data-v="br" class="on"></button>
+                  <button type="button" data-v="mosaico" class="mosaico" data-i18n="marca.mosaico"></button>
+                </div>
+                <div class="marca-sliders">
+                  <div><div class="label"><span data-i18n="marca.tam"></span> <output id="marca-tam-out"></output></div><input type="range" id="marca-tam" min="2" max="40" value="6" /></div>
+                  <div><div class="label"><span data-i18n="marca.opac"></span> <output id="marca-opac-out"></output></div><input type="range" id="marca-opac" min="10" max="100" value="60" /></div>
+                </div>
+              </div>
+              <div class="swatches" id="swatches-marca">
+                <button type="button" class="sw on" data-v="#ffffff" style="background:#fff" data-i18n-title="ia.cor.branco" data-i18n-aria="ia.cor.branco"></button>
+                <button type="button" class="sw" data-v="#000000" style="background:#000" data-i18n-title="ia.cor.preto" data-i18n-aria="ia.cor.preto"></button>
+                <label class="sw pick" data-i18n-title="ia.cor.pick"><input type="color" id="cor-marca" value="#ff4d1c" data-i18n-aria="ia.cor.pick" /></label>
+              </div>
+            </div>
+          </div>
+        </details>
+
        </div>
       </div>
 
@@ -299,6 +411,14 @@
 </div>
 
 <div id="toast" role="status" aria-live="polite"></div>
+
+<div class="atalhos panel" id="atalhos" hidden role="dialog" data-i18n-aria="kb.title">
+  <h3 data-i18n="kb.title"></h3>
+  <dl id="atalhos-lista"></dl>
+</div>
+
+<!-- filtros da prévia ao vivo (temperatura, nitidez e auto-ajuste) — criados pelo app.js -->
+<svg id="fx" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"></svg>
 
 <script id="status-ia" type="application/json">{{ status|tojson }}</script>
 <script src="{{ url_for('static', filename='js/i18n.js') }}?v={{ versao }}"></script>

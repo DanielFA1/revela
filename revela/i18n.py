@@ -29,9 +29,9 @@ MSG = {
         'es': 'Proporción no válida: {proporcao}',
     },
     'cor_invalida': {
-        'pt': 'Cor de fundo inválida.',
-        'en': 'Invalid background color.',
-        'es': 'Color de fondo no válido.',
+        'pt': 'Cor inválida.',
+        'en': 'Invalid color.',
+        'es': 'Color no válido.',
     },
     'corte_invalido': {
         'pt': 'Corte inválido: use "x,y,largura,altura" entre 0 e 1.',
@@ -100,6 +100,21 @@ MSG = {
         'pt': 'Cancelado.',
         'en': 'Canceled.',
         'es': 'Cancelado.',
+    },
+    'animacao_grande': {
+        'pt': 'Animação grande demais ({n} quadros): passa de {limite} MP somando todos.',
+        'en': 'Animation too large ({n} frames): over {limite} MP across all frames.',
+        'es': 'Animación demasiado grande ({n} fotogramas): supera {limite} MP en total.',
+    },
+    'marca_sem_logo': {
+        'pt': "Escolha uma imagem para o logo da marca d'água.",
+        'en': 'Choose an image for the watermark logo.',
+        'es': 'Elija una imagen para el logo de la marca de agua.',
+    },
+    'marca_logo_grande': {
+        'pt': "O logo da marca d'água passa de {mb} MB.",
+        'en': 'The watermark logo is over {mb} MB.',
+        'es': 'El logo de la marca de agua supera {mb} MB.',
     },
     'erro_interno': {
         'pt': 'Erro inesperado ao processar a imagem.',

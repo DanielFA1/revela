@@ -31,7 +31,7 @@ jobs:
         if: matrix.build == 'ia'
         run: |
           pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-          pip install . spandrel "opencv-contrib-python-headless>=4.8,<5" pyinstaller
+          pip install . spandrel "opencv-contrib-python-headless>=4.8,<5" rembg onnxruntime pyinstaller
 
       - name: Testes
         run: |
@@ -54,7 +54,10 @@ jobs:
           }
           Stop-Process $p -Force
           if (-not $ok) { throw 'o executável não respondeu' }
-          "versão $($s.versao) · realesrgan disponível: $($s.ia.realesrgan.disponivel)"
+          "versão $($s.versao) · realesrgan: $($s.ia.realesrgan.disponivel) · fundo: $($s.ia.fundo.disponivel)"
+          if ('${{ matrix.build }}' -eq 'ia' -and -not $s.ia.fundo.disponivel) { throw 'a remoção de fundo não entrou no executável' }
+          & $exe --verificar-ia
+          if ($LASTEXITCODE -ne 0) { throw 'alguma biblioteca de IA não carrega dentro do executável' }
 
       - name: Empacotar
         shell: pwsh
@@ -89,9 +92,9 @@ jobs:
             | Arquivo | O que tem | Tamanho |
             |---|---|---|
             | `Revela-*-windows-x64.zip` | Conversão, compressão, corte, ajustes, upscale clássico | ~25 MB |
-            | `Revela-IA-*-windows-x64.zip` | Tudo acima + Real-ESRGAN, FSRCNN e restauração de rostos (CPU) | grande |
+            | `Revela-IA-*-windows-x64.zip` | Tudo acima + Real-ESRGAN, FSRCNN, restauração de rostos e remoção de fundo (CPU) | grande |
 
             Extraia e dê dois cliques em `Revela.exe` (ou `Revela-IA.exe`). O navegador abre sozinho.
-            Os modelos de IA são baixados no primeiro uso. Para GPU e remoção de fundo, instale pela versão Python (veja o README).
+            Os modelos de IA são baixados no primeiro uso. Para usar a GPU, instale pela versão Python (veja o README).
 
             > O Windows pode avisar "editor desconhecido" porque o executável não é assinado. Clique em *Mais informações → Executar assim mesmo*.
